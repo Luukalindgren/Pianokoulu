@@ -9,12 +9,10 @@ import { onInput } from './input.js';
 import * as audio from './audio.js';
 import * as store from './storage.js';
 import * as songs from './songs.js';
+import { colors } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
-const COL = {
-  ink: '#1d1b19', paper: '#fffdf8', grey: '#bdb6ab', ok: '#1f8a4c', bad: '#c2372b', accent: '#2f5d8a',
-  R: '#3b74b8', L: '#c9822a',
-};
+const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
 const HAND_LABEL = { R: 'Oikea käsi', L: 'Vasen käsi', S: 'Jaa keski-C:stä', X: 'Ei mukana' };
 
 export function createPractice({ keyboard, onPractice, showLibrary }) {
@@ -126,6 +124,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     S.raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - (S.last || now)) / 1000);
     S.last = now;
+    Object.assign(COL, colors());
     if (S.playing) advance(dt);
     updateMarks();
     if (S.view === 'staff') drawStaff(); else drawFall();
@@ -335,7 +334,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     c.fillRect(0, 0, W, H);
 
     // tahtiviivat
-    c.strokeStyle = '#d9d3c9';
+    c.strokeStyle = COL.bar;
     c.lineWidth = 1;
     S.song.bars.forEach((b, i) => {
       const x = xOf(b);
@@ -446,7 +445,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const c = fitCanvas(fallCv, W, H);
     const pps = 150 * S.zoom;
     const yOf = (t) => H - (t - S.time) * pps;
-    c.fillStyle = '#2a2724';
+    c.fillStyle = COL.fallBg;
     c.fillRect(0, 0, W, H);
 
     // C-viivat pystyyn ja tahtiviivat vaakaan
@@ -583,8 +582,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     });
   }
 
-  function open(id) {
-    const song = songs.loadSong(id);
+  async function open(id) {
+    const song = await songs.loadSong(id);
     S.song = song;
     S.active = true;
     $('sTitle').textContent = song.title;
