@@ -76,6 +76,33 @@ try {
     for (let i = n; i >= 1; i--) { await page.click(`#dLevels button:nth-child(${i})`); await sleep(50); }
   });
 
+  await step('nuotinluku: soinnut', async () => {
+    await page.click('#dModes button[data-mode=chord]');
+    await sleep(50);
+    for (const k of ['int', 'tri']) {
+      await page.click(`#dChordKind button[data-k=${k}]`);
+      await sleep(50);
+      const heads = await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length);
+      assert.ok(heads >= (k === 'int' ? 4 : 6), 'sointu puuttuu viivastolta');
+      assert.ok((await page.$$('#dChordNames button')).length >= 6, 'nimivalinnat puuttuvat');
+    }
+    await page.click('#dChordNames button');
+    await page.keyboard.press('a');
+    await sleep(100);
+    assert.ok((await page.$eval('#dFeedback', (e) => e.textContent.trim())).length > 1, 'palaute puuttuu');
+  });
+
+  await step('nuotinluku: prima vista', async () => {
+    await page.click('#dModes button[data-mode=sight]');
+    await sleep(50);
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length >= 16), 'melodia puuttuu');
+    for (const k of 'asdfghjk') { await page.keyboard.press(k); await sleep(30); }
+    await sleep(100);
+    assert.match(await page.$eval('#dFeedback', (e) => e.textContent), /\d\/8 oikein/);
+    await page.click('#dSightNew');
+    await page.click('#dModes button[data-mode=play]');
+  });
+
   await step('kappaleet: MIDI-tuonti ja Odota-tila', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pk-'));
     const file = join(dir, 'testikappale.mid');
