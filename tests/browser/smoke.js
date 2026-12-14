@@ -182,6 +182,43 @@ try {
     await page.select('#themeSel', 'auto');
   });
 
+  await step('päivän ohjelma', async () => {
+    await page.click('nav.tabs button[data-view=plan]');
+    await sleep(100);
+    assert.equal(await page.$$eval('#plSteps .plstep', (e) => e.length), 3);
+    await page.click('#plAdd');
+    assert.equal(await page.$$eval('#plSteps .plstep', (e) => e.length), 4);
+    await page.click('#plSteps .plstep:last-child .iconbtn:last-child'); // poista lisätty
+    assert.equal(await page.$$eval('#plSteps .plstep', (e) => e.length), 3);
+    await page.click('#plStart');
+    await sleep(100);
+    const visible = (sel) => page.$eval(sel, (e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed');
+    assert.ok(await visible('#planBar'), 'ajastinpalkki puuttuu');
+    assert.ok(await visible('#view-drill'));
+    assert.equal(await page.$eval('#dModes button.active', (e) => e.dataset.mode), 'play');
+    assert.match(await page.$eval('#pbClock', (e) => e.textContent), /^[45]:\d\d$/);
+    await page.click('#pbPause');
+    assert.equal(await page.$eval('#pbPause', (e) => e.textContent), 'Jatka');
+    await page.click('#pbPause');
+    await page.click('#pbNext');
+    await sleep(200);
+    assert.ok(await visible('#view-songs'));
+    await page.click('#pbNext');
+    await sleep(100);
+    assert.equal(await page.$eval('#dModes button.active', (e) => e.dataset.mode), 'time');
+    assert.equal(await page.$eval('#pbNext', (e) => e.textContent), 'Valmis');
+    await page.click('#pbNext');
+    await sleep(100);
+    assert.ok(!(await visible('#planBar')), 'palkki jäi näkyviin');
+    assert.ok(await visible('#view-plan'));
+    assert.match(await page.$eval('#plStatus', (e) => e.textContent), /tehty/);
+    await page.click('#plStart');
+    await sleep(100);
+    await page.click('#pbStop');
+    await sleep(100);
+    assert.ok(!(await visible('#planBar')));
+  });
+
   await step('edistyminen', async () => {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
