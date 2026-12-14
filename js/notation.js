@@ -1,6 +1,7 @@
 // Nuottikuvan logiikka ilman piirtoa: sävellaji, nuottien kirjoitusasu (ylennys/alennus),
 // rytmin kvantisointi nuottiarvoiksi, tauot, tahdin sisäiset etumerkit ja palkitus.
 // Iskut (b) ovat neljäsosaiskuja kappaleen alusta.
+import { recognizeChord } from './chords.js';
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const LETTER_PC = [0, 2, 4, 5, 7, 9, 11]; // C D E F G A H
@@ -201,4 +202,63 @@ export function beatToSec(tmap, b) {
   let e = tmap[0];
   for (const x of tmap) { if (x.b <= b + 1e-9) e = x; else break; }
   return e.t + (b - e.b) * e.spb;
+}
+
+// ---------- Sointumerkit (lead sheet) ----------
+
+/**
+ * Tunnista sointumerkit nuoteista tahdeittain: tahdissa alkavien nuottien sävelluokista.
+ * Jos koko tahti ei ole tunnistettava sointu, kokeillaan tahdin puolikkaita erikseen.
+ * notes: [{ m, b }], barsB: tahtien alut iskuina. Palauttaa [{ b, symbol }].
+ */
+export function detectChords(notes, barsB) {
+  const out = [];
+  const sorted = notes.slice().sort((a, b) => a.b - b.b);
+  const span = (b0, b1) => sorted.filter((n) => n.b >= b0 - 1e-6 && n.b < b1 - 1e-6).map((n) => n.m);
+  for (let bi = 0; bi + 1 < barsB.length; bi++) {
+    const B0 = barsB[bi], B1 = barsB[bi + 1];
+    const whole = recognizeChord(span(B0, B1));
+    if (whole) { out.push({ b: B0, symbol: whole }); continue; }
+    if (B1 - B0 < 2 - 1e-6) continue;
+    const mid = B0 + (B1 - B0) / 2;
+    for (const [a, b] of [[B0, mid], [mid, B1]]) {
+      const s = recognizeChord(span(a, b));
+      if (s) out.push({ b: a, symbol: s });
+    }
+  }
+  return out;
+}
+
+/**
+ * Kappaleen sointumerkit näytettäviksi: kappaleen omat (song.chords) tai, jos niitä ei ole,
+ * nuoteista tunnistetut. Peräkkäiset samat soinnut näytetään vain kerran.
+ */
+export function chordLabels(song, { detect = true } = {}) {
+  let list = Array.isArray(song.chords) && song.chords.length ? song.chords : null;
+  if (!list && detect && song.barsB && song.notes) list = detectChords(song.notes, song.barsB);
+  if (!list) return [];
+  const out = [];
+  for (const c of list.slice().sort((a, b) => a.b - b.b)) {
+    if (!c.symbol) continue;
+    const prev = out[out.length - 1];
+    if (prev && prev.symbol === c.symbol) continue;
+    if (prev && Math.abs(prev.b - c.b) < 1e-6) { prev.symbol = c.symbol; continue; }
+    out.push({ b: c.b, symbol: c.symbol });
+  }
+  return out;
+}
+
+/**
+ * Valitse mahtuvat tekstit vasemmalta oikealle: [{ x, w }] (x nousevassa järjestyksessä).
+ * Teksti jätetään pois, jos se alkaisi ennen edellisen loppua + väliä. Palauttaa indeksit.
+ */
+export function fitLabels(items, gap = 4) {
+  const keep = [];
+  let end = -Infinity;
+  items.forEach((it, i) => {
+    if (it.x < end + gap) return;
+    keep.push(i);
+    end = it.x + it.w;
+  });
+  return keep;
 }
