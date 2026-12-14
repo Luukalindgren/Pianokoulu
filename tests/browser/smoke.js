@@ -93,6 +93,17 @@ try {
     await sleep(200);
   });
 
+  await step('tumma teema', async () => {
+    await page.click('nav.tabs button[data-view=drill]');
+    await page.select('#themeSel', 'dark');
+    await sleep(100);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    assert.notEqual(bg, 'rgb(243, 239, 232)');
+    await page.screenshot({ path: join(tmpdir(), 'pk-dark.png') });
+    await page.select('#themeSel', 'auto');
+  });
+
   await step('edistyminen', async () => {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
