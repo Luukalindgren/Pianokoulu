@@ -8,6 +8,7 @@ import { PATTERNS, BEATS_PER_BAR, countLabel, beatMs, expectedTimes, hitWindow, 
 import { PROGRESSIONS, KEYS, PATTERNS as ACC_PATTERNS, transposeAll, accompId } from './accomp.js';
 import { parseProgression, parseChordSymbol, judgeBars } from './chords.js';
 import { MAJOR_NAMES, MINOR_NAMES, exerciseId, exerciseTitle, bestTempos, keyLabel } from './technique.js';
+import * as rules from './trainerstate.js';
 import { EAR_LEVELS, makeQuestion, isCorrect, describe, statKey, isChordAnswer, chordStep, melodyStep } from './ear.js';
 
 const $ = (id) => document.getElementById(id);
@@ -183,17 +184,16 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
     const lines = [`<b>${sum.score} pistettä</b> · osui ${sum.hits}/${run.expected.length}` + (sum.extra ? ` · ylimääräisiä ${sum.extra}` : '')];
     if (sum.hits) {
       lines.push(`Keskimäärin ${describeOffset(sum.mean)}, keskimääräinen heitto ${Math.round(sum.meanAbs)} ms.`);
-      if (Math.abs(sum.mean) > 25 && Math.abs(sum.mean) > sum.meanAbs * 0.7) {
-        lines.push(sum.mean > 0 ? 'Olit johdonmukaisesti jäljessä: kuuntele naksausta ja yritä osua sen kanssa yhtä aikaa.' : 'Kiirehdit: anna lyönnin tulla, älä ennakoi.');
-      }
+      const advice = rules.rhythmAdvice(sum);
+      if (advice) lines.push(advice);
     }
     const box = $('rSummary');
     box.innerHTML = lines.join('<br>');
     box.className = 'summary rsum show' + (sum.score < 50 ? ' weak' : '');
     rFeedback('', '');
-    const prev = r.best[r.pattern];
-    if (sum.hits && (!prev || sum.score > prev.score)) {
-      r.best[r.pattern] = { score: sum.score, bpm: r.bpm };
+    const nb = rules.rhythmBest(r.best, r.pattern, sum, r.bpm);
+    if (nb) {
+      r.best = nb;
       store.save('rhythmBest', r.best);
       buildPatterns();
     }
@@ -216,8 +216,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
     onPractice();
     if (t < run.expected[0] - run.window) return; // esilaskun aikana
     run.taps.push(t);
-    let best = Infinity;
-    for (const e of run.expected) if (Math.abs(t - e) < Math.abs(best)) best = t - e;
+    const best = rules.nearestOffset(run.expected, t);
     run.lastTap = true;
     if (Math.abs(best) <= run.window) rFeedback(describeOffset(best), grade(best) === 'heikko' ? 'bad' : grade(best) === 'hyvä' ? 'ok' : '');
     else rFeedback('Ylimääräinen isku', 'bad');
@@ -329,11 +328,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
   }
 
   function record(ok) {
-    const k = statKey(e.q);
-    const s = e.stats[k] || { ok: 0, n: 0 };
-    s.n++;
-    if (ok) s.ok++;
-    e.stats[k] = s;
+    rules.earRecord(e.stats, statKey(e.q), ok);
     store.save('earStats', e.stats);
   }
 
@@ -343,7 +338,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
     $('eStreak').textContent = e.streak;
     const ul = $('eWeak');
     ul.innerHTML = '';
-    const rows = Object.entries(e.stats).filter(([, s]) => s.n >= 3).map(([k, s]) => [k, s.ok / s.n, s.n]).sort((a, b) => a[1] - b[1]).slice(0, 4);
+    const rows = rules.earWeakest(e.stats);
     for (const [k, p, n] of rows) {
       const li = document.createElement('li');
       const l = document.createElement('span');
@@ -358,7 +353,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
 
   function solved(replay) {
     e.locked = true;
-    if (!e.missed) { e.ok++; e.streak++; record(true); }
+    if (rules.earSolve(e)) record(true);
     updateEarPanel();
     prompt(true);
     eFeedback(e.missed ? 'Nyt oikein.' : 'Oikein!', 'ok');
@@ -367,7 +362,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
   }
 
   function missed(text) {
-    if (!e.missed) { e.missed = true; e.bad++; e.streak = 0; record(false); updateEarPanel(); }
+    if (rules.earMiss(e)) { record(false); updateEarPanel(); }
     eFeedback(text, 'bad');
   }
 
@@ -598,9 +593,9 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
       if (!run) return;
       const rel = performance.now() - run.start;
       const bar = Math.floor(rel / run.barMs);
-      if (rel < 0) cFeedback(`Esilasku… ${Math.min(4, Math.floor((rel + run.barMs) / (run.barMs / 4)) + 1)}`, '');
+      if (rel < 0) cFeedback(`Esilasku… ${rules.countInBeat(rel, run.barMs)}`, '');
       // Arvioi tahdit sitä mukaa kuin ne päättyvät (pieni viive myöhästelyille)
-      const done = Math.max(0, Math.min(run.chords.length, Math.floor((rel - 150) / run.barMs)));
+      const done = rules.barsDone(rel, run.barMs, run.chords.length);
       if (done > run.judged) {
         run.results = judgeBars(run.chords, run.events, run.start, run.barMs).slice(0, done);
         run.judged = done;
