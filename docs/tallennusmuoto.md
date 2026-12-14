@@ -90,7 +90,7 @@ käytetään, kun avainta ei ole.
 | `songVersion` | `{ [id]: 1–3 }` | Valittu helpotettu versio (`js/simplify.js`), 0 = alkuperäinen (ei tallenneta). |
 | `trouble` | `{ [id]: { bars: { [tahti]: { e, p } } } }` | Vaikeat kohdat: virheet `e` ja soittokerrat `p` tahdeittain, tahdit nollasta. |
 | `songBest` | `{ ["id:tila"]: { acc, tempo, d } }` | Paras tulos kappaleelle tilassa `wait`/`tempo`. `acc` 0–100, `tempo` kerroin (1 = alkuperäinen). |
-| `songLog` | `[{ id, title, mode, acc, tempo, d, part }]` | Läpisoitot, enintään 300 uusinta. `part` = silmukan tahdit (`"3–6"`) tai `""`. |
+| `songLog` | `[{ id, title, mode, hands?, acc, tempo, d, part }]` | Läpisoitot, enintään 300 uusinta. `hands` = soitetut kädet `R`/`L`/`B` (puuttuu vanhoista). `part` = silmukan tahdit (`"3–6"`) tai `""`. |
 | `review` | `{ songs: { [id]: { title, stage, due, last, learned } }, cursor: { d, n } }` | Ohjelmiston kertausaikataulu (`js/review.js`), `stage` indeksi väleihin 1, 3, 7, 14, 30, 60 pv. `cursor` kertoo, mihin asti `songLog` on käsitelty. |
 | `lastSong` | merkkijono | Viimeksi avattu kappale. |
 
@@ -104,6 +104,7 @@ käytetään, kun avainta ei ole.
 | `hintMode` | `off` / `landmark` / `auto` / `name` | Vihjeet. Vanha `hints` (totuusarvo) tulkitaan `name`/`off`. |
 | `stats` | `{ [avain]: { t: number[], e } }` | Nuottikohtaiset tilastot. Avain esim. `G60`, `F43`, etumerkillisille `G61Cis`. `t` = viisi viimeisintä vastausaikaa sekunteina, `e` = virheet. |
 | `drillBest` | `{ [taso]: pisteet }` | Paras 60 sekunnin aikahaaste tasoittain. |
+| `drillStreak` | kokonaisluku | Pisin oikeiden nuottien putki ensimmäisellä yrityksellä. |
 | `challengeLog` | `[{ d, level, score }]` | Aikahaasteet, enintään 200. |
 | `chordKind` | `int` / `tri` | Intervallit vai kolmisoinnut. |
 
