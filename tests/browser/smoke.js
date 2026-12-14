@@ -117,6 +117,9 @@ try {
     await sleep(300);
     const info = await page.$eval('#sInfo', (e) => e.textContent);
     assert.match(info, /oikein 1/);
+    await page.keyboard.press('k'); // väärä nuotti kirjautuu vaikeaksi kohdaksi
+    await sleep(100);
+    assert.match(await page.$eval('#sInfo', (e) => e.textContent), /väärät 1/);
   });
 
   await step('kappaleet: tuotu kappale säilyy uudelleenlatauksen yli', async () => {
@@ -173,6 +176,17 @@ try {
     assert.match(await page.$eval('#sInfo', (e) => e.textContent), /oikein 1/);
     await page.click('#sBack');
     assert.match(await page.$eval('#sList', (e) => e.textContent), /Oma MusicXML-tiedosto/);
+  });
+
+  await step('kappaleet: vaikeimmat kohdat', async () => {
+    await page.click('nav.tabs button[data-view=songs]');
+    if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
+    await page.$$eval('.songmain', (els) => els.find((e) => e.querySelector('b').textContent === 'testikappale').click());
+    await sleep(300);
+    const btns = await page.$$eval('#sTrouble button.small', (e) => e.map((x) => x.textContent));
+    assert.ok(btns.length >= 1, 'vaikeita kohtia ei näy');
+    await page.$eval('#sTrouble button.small', (e) => e.click());
+    assert.equal(await page.$eval('#sLoop', (e) => e.checked), true);
   });
 
   await step('tumma teema', async () => {
