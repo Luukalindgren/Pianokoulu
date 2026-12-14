@@ -75,3 +75,126 @@ export function chordProgress(task, found) {
   const got = task.notes.filter((n) => found.has(n)).length;
   return { got, total: task.notes.length, done: got === task.notes.length };
 }
+
+// ---------------------------------------------------------------------------
+// Sointumerkit (lead sheet): jäsennys, tunnistus ja arviointi tahdeittain
+// ---------------------------------------------------------------------------
+
+/** Sointumerkkien laadut: pääte -> välit pohjasävelestä. Tyhjä = duuri. */
+export const SYMBOL_QUALITIES = {
+  '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10],
+  6: [0, 4, 7, 9], m6: [0, 3, 7, 9], sus2: [0, 2, 7], sus4: [0, 5, 7], dim: [0, 3, 6], aug: [0, 4, 8],
+};
+const QUALITY_ALIASES = { '°': 'dim', '+': 'aug', mi: 'm', min: 'm', M7: 'maj7', sus: 'sus4' };
+
+/** Pohjasävelten nimet sointumerkeissä (pop-käytäntö: alennetut Des, Es, As, B). */
+export const ROOT_NAMES = ['C', 'Des', 'D', 'Es', 'E', 'F', 'Fis', 'G', 'As', 'A', 'B', 'H'];
+const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11, B: 10 };
+
+function parseRoot(s) {
+  // Suomalainen (Cis, Es, As, B, H) tai englantilainen (C#, Eb, Bb) merkintä
+  // "s" on alennus vain sanoissa Es ja As (muuten esim. Dsus4 alkaisi "Ds")
+  const m = /^(?:([EA])s(?!us)|([A-H])(is|es|#|b)?)/.exec(s);
+  if (!m) return null;
+  if (m[1]) return { pc: LETTER[m[1]] - 1, len: 2 };
+  let pc0 = LETTER[m[2]];
+  if (m[2] === 'B' && m[3] === 'b') pc0 = 10; // Bb = B
+  else if (m[3] === 'is' || m[3] === '#') pc0 += 1;
+  else if (m[3] === 'es' || m[3] === 'b') pc0 -= 1;
+  return { pc: pc(pc0), len: m[0].length };
+}
+
+/**
+ * Jäsennä sointumerkki, esim. "Am", "G7", "Fmaj7", "Dsus4", "C/E", "Bb", "Fis°".
+ * Palauttaa { root, quality, bass, pcs: [sävelluokat, pohjasävel ensin], symbol } tai null.
+ */
+export function parseChordSymbol(sym) {
+  const s = String(sym).trim();
+  const [main, slash] = s.split('/');
+  const r = parseRoot(main);
+  if (!r) return null;
+  let q = main.slice(r.len);
+  q = QUALITY_ALIASES[q] ?? q;
+  if (!(q in SYMBOL_QUALITIES)) return null;
+  const pcs = SYMBOL_QUALITIES[q].map((x) => pc(r.pc + x));
+  let bass = r.pc;
+  if (slash !== undefined) {
+    const b = parseRoot(slash);
+    if (!b || b.len !== slash.length) return null;
+    bass = b.pc;
+    if (!pcs.includes(bass)) pcs.push(bass);
+  }
+  return { root: r.pc, quality: q, bass, pcs, symbol: chordSymbol(r.pc, q, bass) };
+}
+
+/** Sointumerkki pohjasävelestä, laadusta ja bassosävelestä. */
+export function chordSymbol(root, quality, bass = root) {
+  return ROOT_NAMES[pc(root)] + quality + (pc(bass) !== pc(root) ? '/' + ROOT_NAMES[pc(bass)] : '');
+}
+
+/** Siirrä sointumerkkiä puolisävelaskelin. */
+export function transposeSymbol(sym, semis) {
+  const c = parseChordSymbol(sym);
+  if (!c) return null;
+  return chordSymbol(c.root + semis, c.quality, c.bass + semis);
+}
+
+/** Jäsennä sointukierto tekstistä ("C G Am F" tai "C | G | Am | F"). Palauttaa { chords, bad }. */
+export function parseProgression(text) {
+  const chords = [];
+  const bad = [];
+  for (const tok of String(text).split(/[\s|,]+/)) {
+    if (!tok) continue;
+    const c = parseChordSymbol(tok);
+    if (c) chords.push(c.symbol); else bad.push(tok);
+  }
+  return { chords, bad };
+}
+
+/**
+ * Tunnista sointu soitetuista nuoteista oktaavista riippumatta.
+ * Palauttaa sointumerkin (alin sävel bassona, jos se ei ole pohjasävel) tai null.
+ */
+export function recognizeChord(notes) {
+  if (!notes.length) return null;
+  const set = new Set(notes.map(pc));
+  const low = pc(Math.min(...notes));
+  // Ensin alimmasta sävelestä, sitten muista (käännökset)
+  const roots = [low, ...[...set].filter((p) => p !== low)];
+  for (const root of roots) {
+    for (const [q, iv] of Object.entries(SYMBOL_QUALITIES)) {
+      if (iv.length !== set.size) continue;
+      if (iv.every((x) => set.has(pc(root + x)))) return chordSymbol(root, q, low);
+    }
+  }
+  return null;
+}
+
+/** Vastaavatko soitetut sävelet sointumerkkiä (kaikki soinnun sävelluokat, ei vieraita)? */
+export function matchesSymbol(sym, notes) {
+  const c = parseChordSymbol(sym);
+  if (!c || !notes.length) return false;
+  const set = new Set(notes.map(pc));
+  return c.pcs.every((p) => set.has(p)) && [...set].every((p) => c.pcs.includes(p));
+}
+
+/**
+ * Arvioi soitto tahdeittain. chords = sointumerkit (yksi per tahti), events = [{ t, m }] (ms),
+ * start = ensimmäisen tahdin alku (ms), barMs = tahdin pituus. early = kuinka paljon ennen tahdin
+ * alkua soitettu nuotti lasketaan jo seuraavaan tahtiin (ms).
+ * Palauttaa tahdeittain { symbol, played: [midi], missing: [sävelluokat], extra: [sävelluokat], ok }.
+ */
+export function judgeBars(chords, events, start, barMs, early = 150) {
+  const bars = chords.map(() => []);
+  for (const e of events) {
+    const i = Math.floor((e.t - start + early) / barMs);
+    if (i >= 0 && i < bars.length) bars[i].push(e.m);
+  }
+  return chords.map((sym, i) => {
+    const c = parseChordSymbol(sym);
+    const set = new Set(bars[i].map(pc));
+    const missing = c.pcs.filter((p) => !set.has(p));
+    const extra = [...set].filter((p) => !c.pcs.includes(p));
+    return { symbol: sym, played: bars[i], missing, extra, ok: !missing.length && !extra.length };
+  });
+}

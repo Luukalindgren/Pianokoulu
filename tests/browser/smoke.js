@@ -327,6 +327,33 @@ try {
     await page.click('#sBack');
   });
 
+  await step('sointumerkit: kierto, arviointi ja säestyskuvio', async () => {
+    await page.click('nav.tabs button[data-view=train]');
+    await page.click('#tKind button[data-kind=chords]');
+    assert.notEqual(await page.$eval('#kbdock', (e) => e.style.display), 'none');
+    assert.equal(await page.$$eval('#cChart .cbar', (e) => e.map((x) => x.firstChild.textContent).join(' ')), 'C G Am F');
+    await page.select('#cKey', '7');
+    assert.equal(await page.$$eval('#cChart .cbar', (e) => e.map((x) => x.firstChild.textContent).join(' ')), 'G D Em C');
+    await page.select('#cProg', 'oma');
+    await page.$eval('#cCustom', (e) => { e.value = 'C F'; e.dispatchEvent(new Event('input')); });
+    assert.equal(await page.$$eval('#cChart .cbar', (e) => e.length), 2);
+    await page.$eval('#cBpm', (e) => { e.value = 140; e.dispatchEvent(new Event('input')); });
+    await page.click('#cStart');
+    await sleep(1950); // esilasku 4 × 0,43 s
+    for (const k of 'adg') await page.keyboard.press(k); // C-duuri ensimmäiseen tahtiin
+    for (let i = 0; i < 40 && !(await page.$eval('#cSummary', (e) => e.textContent)); i++) await sleep(100);
+    assert.match(await page.$eval('#cSummary', (e) => e.textContent), /1\/2 tahtia oikein/);
+    assert.equal(await page.$$eval('#cChart .cbar.ok', (e) => e.length), 1);
+    await page.click('#cPattern button[data-v=alberti]');
+    await page.click('#cHands button[data-v=L]');
+    await page.click('#cOpen');
+    await sleep(400);
+    assert.match(await page.$eval('#sTitle', (e) => e.textContent), /^C – F · Alberti-basso · vasen käsi/);
+    await page.click('#sBack');
+    await page.click('nav.tabs button[data-view=train]');
+    await page.select('#cProg', 'pop');
+  });
+
   await step('tumma teema', async () => {
     await page.click('nav.tabs button[data-view=drill]');
     await page.select('#themeSel', 'dark');
