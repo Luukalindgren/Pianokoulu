@@ -56,7 +56,7 @@ function seq(str, beatSec, part, out) {
     const [pitches, len] = tok.split('/');
     const beats = len ? parseFloat(len) : 1;
     if (pitches !== 'r') {
-      for (const p of pitches.split('+')) out.push({ m: parseNoteName(p), t: beat * beatSec, d: beats * beatSec * 0.95, v: 80, part });
+      for (const p of pitches.split('+')) out.push({ m: parseNoteName(p), t: beat * beatSec, d: beats * beatSec * 0.95, v: 80, part, b: beat, bd: beats });
     }
     beat += beats;
   }
@@ -71,11 +71,12 @@ function buildBuiltin(b) {
   notes.sort((x, y) => x.t - y.t || x.m - y.m);
   const total = Math.max(n1, n2);
   const bars = [];
-  for (let k = 0; k <= total; k += b.beats) bars.push(k * beatSec);
+  const barsB = [];
+  for (let k = 0; k <= total; k += b.beats) { bars.push(k * beatSec); barsB.push(k); }
   const parts = [{ name: 'Oikea käsi', hand: 'R', count: 0 }];
   if (b.L) parts.push({ name: 'Vasen käsi', hand: 'L', count: 0 });
   notes.forEach((n) => parts[n.part].count++);
-  return finishSong({ title: b.title, notes, parts, bars, bpm: b.bpm, timeSig: b.beats + '/4' });
+  return finishSong({ title: b.title, notes, parts, bars, barsB, tmap: [{ b: 0, t: 0, spb: beatSec }], sf: b.sf ?? 0, bpm: b.bpm, timeSig: b.beats + '/4' });
 }
 
 // ---------- Kirjasto ----------

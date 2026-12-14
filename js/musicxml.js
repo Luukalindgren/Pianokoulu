@@ -182,8 +182,8 @@ export function musicXmlToSong(text, fallbackTitle = '') {
     stats[pi].sum += n.m;
     stats[pi].count++;
     const t = toSec(n.q);
-    const out = { m: n.m, t, d: Math.max(0.05, toSec(n.q + n.len) - t), v: n.v, part: pi };
-    if (n.f) out.f = n.f;
+    const out = { m: n.m, t, d: Math.max(0.05, toSec(n.q + n.len) - t), v: n.v, part: pi, b: n.q, bd: n.len };
+    if (n.f) { out.f = n.f; out.finger = n.f; }
     return out;
   });
   notes.sort((a, b) => a.t - b.t || a.m - b.m);
@@ -205,6 +205,9 @@ export function musicXmlToSong(text, fallbackTitle = '') {
     notes,
     parts,
     bars,
+    barsB: measureStarts || [0, endQ],
+    tmap: tmap.map((e) => ({ b: e.q, t: e.sec, spb: 60 / e.bpm })),
+    sf: keySig !== null && Number.isFinite(keySig) ? keySig : null,
     bpm: Math.round(tmap[0].bpm),
     timeSig: `${sig.num}/${sig.den}`,
   });
