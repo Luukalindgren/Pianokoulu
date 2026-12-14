@@ -1,0 +1,110 @@
+// Savutesti oikeassa selaimessa: sivu latautuu ilman virheitä ja päätoiminnot toimivat.
+// Käyttö: npm run test:browser   (Chrome polusta CHROME_PATH tai /usr/bin/google-chrome)
+import http from 'node:http';
+import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
+import { join, extname, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+import { track, midiFile, tempo, on, off } from '../helpers.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+
+const server = http.createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
+  if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+    res.end(body);
+  } catch {
+    res.writeHead(404);
+    res.end();
+  }
+});
+await new Promise((r) => server.listen(0, r));
+const url = `http://localhost:${server.address().port}/`;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+  args: ['--no-sandbox', '--disable-gpu', '--autoplay-policy=no-user-gesture-required'],
+});
+const errors = [];
+let failed = false;
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('dialog', (d) => d.accept());
+  await page.setViewport({ width: 1200, height: 860 });
+  await page.goto(url, { waitUntil: 'networkidle0' });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'networkidle0' });
+
+  const step = async (name, fn) => { await fn(); console.log('ok -', name); };
+
+  await step('nuotinluku: soitto antaa palautteen', async () => {
+    await page.keyboard.press('a');
+    await sleep(100);
+    const fb = await page.$eval('#dFeedback', (e) => e.textContent.trim());
+    assert.ok(fb.length > 1, 'palaute puuttuu');
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length >= 2), 'nuotti puuttuu');
+  });
+
+  await step('nuotinluku: kaikki tavat ja tasot', async () => {
+    for (const m of ['name', 'time', 'play']) { await page.click(`#dModes button[data-mode=${m}]`); await sleep(50); }
+    const n = await page.$$eval('#dLevels button', (e) => e.length);
+    assert.equal(n, 6);
+    for (let i = n; i >= 1; i--) { await page.click(`#dLevels button:nth-child(${i})`); await sleep(50); }
+  });
+
+  await step('kappaleet: MIDI-tuonti ja Odota-tila', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pk-'));
+    const file = join(dir, 'testikappale.mid');
+    const buf = midiFile(1, 480, [track([tempo(0, 120)]), track([on(0, 0, 60), off(480, 0, 60), on(480, 0, 62), off(960, 0, 62)])]);
+    await writeFile(file, new Uint8Array(buf));
+    await page.click('nav.tabs button[data-view=songs]');
+    const input = await page.$('#sFile');
+    await input.uploadFile(file);
+    await sleep(400);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'testikappale');
+    await page.keyboard.press('a'); // C4
+    await sleep(300);
+    const info = await page.$eval('#sInfo', (e) => e.textContent);
+    assert.match(info, /oikein 1/);
+  });
+
+  await step('kappaleet: näkymät ja tilat', async () => {
+    await page.click('#sView button[data-v=fall]');
+    await sleep(200);
+    await page.click('#sMode button[data-v=listen]');
+    await page.click('#sPlay');
+    await sleep(500);
+    await page.click('#sMode button[data-v=tempo]');
+    await page.click('#sView button[data-v=staff]');
+    await page.click('#sBack');
+    const cards = await page.$$('.songmain');
+    assert.ok(cards.length >= 6, 'kirjasto puuttuu');
+    await cards[cards.length - 1].click();
+    await sleep(200);
+  });
+
+  await step('edistyminen', async () => {
+    await page.click('nav.tabs button[data-view=progress]');
+    await sleep(100);
+    assert.equal(await page.$$eval('#pDays .daycol', (e) => e.length), 14);
+  });
+
+  assert.deepEqual(errors, [], 'selaimen virheitä');
+} catch (e) {
+  failed = true;
+  console.error(e);
+} finally {
+  await browser.close();
+  server.close();
+}
+process.exit(failed ? 1 : 0);
