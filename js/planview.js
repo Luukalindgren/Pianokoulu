@@ -8,9 +8,10 @@ const $ = (id) => document.getElementById(id);
 
 /**
  * setView(v): vaihtaa välilehden. openSong(id): avaa kappaleen harjoitteluun.
+ * nextReview(): seuraavaksi kerrattavan kappaleen id tai null.
  * Nuotinluvun tila valitaan painamalla sen omaa tilapainiketta, jotta drill.js pysyy ennallaan.
  */
-export function createPlanView({ setView, openSong }) {
+export function createPlanView({ setView, openSong, nextReview = () => null }) {
   let plan = P.normalizePlan(store.load('plan', null));
   let run = store.load('planRun', null);
   if (run && (!run.plan || !run.plan.length || run.done)) run = null;
@@ -105,6 +106,10 @@ export function createPlanView({ setView, openSong }) {
     } else if (s.type === 'song') {
       const id = s.song || store.load('lastSong', null);
       if (id && listSongs().some((x) => x.id === id)) openSong(id);
+    } else if (s.type === 'review') {
+      // Avaa myöhäisin kerrattava kappale; jos mitään ei ole erääntynyt, näytä kirjasto.
+      const id = nextReview();
+      if (id) openSong(id);
     }
     tick();
   }

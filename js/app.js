@@ -8,6 +8,7 @@ import * as songs from './songs.js';
 import * as store from './storage.js';
 import { getTheme, setTheme } from './theme.js';
 import { createPlanView } from './planview.js';
+import * as review from './review.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -71,6 +72,16 @@ function setView(v) {
 }
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
+// ---------- Kertaus ----------
+// Kertaustila päivitetään kappalelokista aina, kun sitä tarvitaan.
+function reviewState() {
+  const st = review.sync(store.load('review', null), store.load('songLog', []));
+  store.save('review', st);
+  return st;
+}
+const songExists = () => { const ids = new Set(songs.listSongs().map((s) => s.id)); return (id) => ids.has(id); };
+const dueToday = () => review.dueSongs(reviewState(), store.today(), songExists());
+
 // ---------- Kappalekirjasto ----------
 let practiceOpenId = null;
 
@@ -91,6 +102,9 @@ function renderLibrary() {
   const box = $('sList');
   box.innerHTML = '';
   const best = store.load('songBest', {});
+  const due = dueToday();
+  const dueIds = new Set(due.map((d) => d.id));
+  $('sDue').textContent = due.length ? `Kertaa tänään: ${due.map((d) => d.title).join(', ')}` : '';
   for (const s of songs.listSongs()) {
     const card = document.createElement('div');
     card.className = 'songcard';
@@ -104,6 +118,12 @@ function renderLibrary() {
     if (bt) extra = ` · tempo ${bt.acc} % (${Math.round(bt.tempo * 100)} %)`;
     else if (bw) extra = ` · odota ${bw.acc} %`;
     sub.textContent = s.sub + extra;
+    if (dueIds.has(s.id)) {
+      const badge = document.createElement('span');
+      badge.className = 'duebadge';
+      badge.textContent = 'Kertaa tänään';
+      t.appendChild(badge);
+    }
     main.append(t, sub);
     main.addEventListener('click', () => openSong(s.id));
     card.appendChild(main);
@@ -171,6 +191,8 @@ drop.addEventListener('drop', (e) => {
 });
 
 // ---------- Edistyminen ----------
+const fmtDate = (d) => d.slice(5).split('-').reverse().map(Number).join('.') + '.';
+
 function renderProgress() {
   const log = store.load('log', {});
   const bars = $('pDays');
@@ -215,13 +237,25 @@ function renderProgress() {
     lv.appendChild(tr);
   });
 
+  const rep = review.repertoire(reviewState(), songExists());
+  const rp = $('pRep');
+  rp.innerHTML = '';
+  if (!rep.length) rp.innerHTML = '<tr><td colspan="3" class="empty">Ohjelmisto on vielä tyhjä.</td></tr>';
+  for (const r of rep) {
+    const tr = document.createElement('tr');
+    if (r.due <= store.today()) tr.className = 'due';
+    const cells = [r.title, fmtDate(r.learned || r.last), review.dueText(r.due, store.today())];
+    for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
+    rp.appendChild(tr);
+  }
+
   const slog = store.load('songLog', []).slice(-12).reverse();
   const sl = $('pSongs');
   sl.innerHTML = '';
   if (!slog.length) sl.innerHTML = '<tr><td colspan="4" class="empty">Ei vielä soitettuja kappaleita.</td></tr>';
   for (const r of slog) {
     const tr = document.createElement('tr');
-    const cells = [r.d.slice(5).split('-').reverse().join('.') + '.', r.title + (r.part ? ` (tahdit ${r.part})` : ''), r.mode === 'wait' ? 'Odota' : 'Tempo ' + Math.round(r.tempo * 100) + ' %', r.acc + ' %'];
+    const cells = [fmtDate(r.d), r.title + (r.part ? ` (tahdit ${r.part})` : ''), r.mode === 'wait' ? 'Odota' : 'Tempo ' + Math.round(r.tempo * 100) + ' %', r.acc + ' %'];
     for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
     sl.appendChild(tr);
   }
@@ -267,7 +301,7 @@ themeEl.value = getTheme();
 themeEl.addEventListener('change', () => setTheme(themeEl.value));
 
 songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
-const plan = createPlanView({ setView, openSong });
+const plan = createPlanView({ setView, openSong, nextReview: () => (dueToday()[0] || {}).id || null });
 
 initMidi();
 updateToday();

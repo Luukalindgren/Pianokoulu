@@ -10,6 +10,7 @@ export const STEP_TYPES = {
   sight: { title: 'Prima vista', view: 'drill', mode: 'sight' },
   time: { title: 'Aikahaaste', view: 'drill', mode: 'time' },
   song: { title: 'Kappale', view: 'songs' },
+  review: { title: 'Kertaa kappaleita', view: 'songs' },
 };
 
 export const DEFAULT_PLAN = [
