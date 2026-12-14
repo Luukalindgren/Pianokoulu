@@ -238,13 +238,14 @@
     </div>
   </section>
 
-  <!-- ============ RYTMI JA KORVAKUULO ============ -->
+  <!-- ============ RYTMI, KORVAKUULO JA TEKNIIKKA ============ -->
   <section class="view grid2" id="view-train">
     <div class="col">
       <div class="card">
         <div class="seg modes" id="tKind">
           <button data-kind="rhythm">Rytmi</button>
           <button data-kind="ear">Korvakuulo</button>
+          <button data-kind="tech">Tekniikka</button>
         </div>
 
         <div id="rBox">
@@ -269,6 +270,18 @@
             <button id="eSkip">Näytä vastaus</button>
           </div>
         </div>
+
+        <div id="tBox">
+          <div class="help">Asteikot, murtosoinnut ja kadenssit kaikissa sävellajeissa vakiosormituksin. Harjoitus avautuu kappalenäkymään: aloita Odota-tilassa, siirry Tempo-tilaan ja laita "Nosta tempoa kun menee hyvin" päälle. Paras tempo kirjautuu sävellajeittain.</div>
+          <div class="techopts">
+            <div class="seg" id="tType"><button data-v="scale">Asteikko</button><button data-v="arp">Murtosointu</button><button data-v="cad">Kadenssi</button></div>
+            <div class="seg" id="tMode"><button data-v="maj">Duuri</button><button data-v="min">Molli</button></div>
+            <div class="seg" id="tHands"><button data-v="R">Oikea</button><button data-v="L">Vasen</button><button data-v="RL">Molemmat</button></div>
+            <div class="seg" id="tOct"><button data-v="1">1 oktaavi</button><button data-v="2">2 oktaavia</button></div>
+          </div>
+          <div class="namebtns words show techkeys" id="tKeys"></div>
+          <div class="rbtns"><button class="primary" id="tStart">Harjoittele</button></div>
+        </div>
       </div>
     </div>
 
@@ -291,6 +304,11 @@
         <div class="levels" id="eLevels"></div>
         <label class="row">Oktaavilla ei väliä (nuotit, melodia)
           <span class="switch"><input type="checkbox" id="eAnyOct"><span></span></span></label>
+      </div>
+      <div class="card panel" id="tSide">
+        <h2>Paras tempo</h2>
+        <p class="note" id="tBestNote"></p>
+        <ul class="slow" id="tBest"></ul>
       </div>
       <div class="card panel" id="eStatsCard">
         <h2>Tämä kerta</h2>

@@ -54,7 +54,7 @@ function updateToday() {
 const keyboard = new Keyboard($('kbdock'), $('kbinner'), $('kb'));
 const drill = createDrill({ keyboard, onPractice });
 const practice = createPractice({ keyboard, onPractice, showLibrary: () => showSongs() });
-const trainers = createTrainers({ keyboard, onPractice });
+const trainers = createTrainers({ keyboard, onPractice, openExercise: (id) => { setView('songs'); openSong(id); } });
 
 let view = 'drill';
 function setView(v) {

@@ -325,6 +325,34 @@ try {
     await page.click('#eLevels button:nth-child(1)');
   });
 
+  await step('tekniikkatreeni: asteikko kappalenäkymään', async () => {
+    await page.click('nav.tabs button[data-view=train]');
+    await page.click('#tKind button[data-kind=tech]');
+    assert.equal(await page.$eval('#kbdock', (e) => e.style.display), 'none');
+    assert.equal(await page.$$eval('#tKeys button', (e) => e.length), 12);
+    await page.click('#tType button[data-v=scale]');
+    await page.click('#tMode button[data-v=maj]');
+    await page.click('#tHands button[data-v=RL]');
+    await page.click('#tOct button[data-v="2"]');
+    await page.click('#tKeys button:nth-child(8)'); // G
+    assert.match(await page.$eval('#tStart', (e) => e.textContent), /G-duuri asteikko · 2 okt\. · molemmat kädet/);
+    await page.click('#tType button[data-v=cad]');
+    assert.equal(await page.$eval('#tOct', (e) => e.style.display), 'none');
+    await page.click('#tType button[data-v=scale]');
+    await page.click('#tStart');
+    await sleep(400);
+    assert.match(await page.$eval('#sTitle', (e) => e.textContent), /^G-duuri asteikko/);
+    assert.match(await page.$eval('#sMeta', (e) => e.textContent), /^G-duuri/);
+    assert.ok(await page.$eval('#view-songs', (e) => e.classList.contains('show')));
+    await page.click('#sMode button[data-v=wait]');
+    await page.keyboard.press('z'); // oktaavi alas
+    await page.keyboard.press('g'); // G3 (oikean käden aloitus)
+    await page.keyboard.press('x');
+    await sleep(200);
+    assert.match(await page.$eval('#sInfo', (e) => e.textContent), /oikein 1/);
+    await page.click('#sBack');
+  });
+
   await step('tumma teema', async () => {
     await page.click('nav.tabs button[data-view=drill]');
     await page.select('#themeSel', 'dark');
