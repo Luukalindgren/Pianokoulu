@@ -1,0 +1,181 @@
+{
+  "module": "js/music.js",
+  "description": "Suomalaiset nuottinimet, oktaavit, diatoninen sijainti ja taajuus.",
+  "cases": [
+    {
+      "name": "nimi 60",
+      "fn": "name",
+      "args": [
+        60
+      ],
+      "expect": "C"
+    },
+    {
+      "name": "nimi 61",
+      "fn": "name",
+      "args": [
+        61
+      ],
+      "expect": "Cis"
+    },
+    {
+      "name": "nimi 63",
+      "fn": "name",
+      "args": [
+        63
+      ],
+      "expect": "Dis"
+    },
+    {
+      "name": "nimi 66",
+      "fn": "name",
+      "args": [
+        66
+      ],
+      "expect": "Fis"
+    },
+    {
+      "name": "nimi 68",
+      "fn": "name",
+      "args": [
+        68
+      ],
+      "expect": "Gis"
+    },
+    {
+      "name": "nimi 70",
+      "fn": "name",
+      "args": [
+        70
+      ],
+      "expect": "B"
+    },
+    {
+      "name": "nimi 71",
+      "fn": "name",
+      "args": [
+        71
+      ],
+      "expect": "H"
+    },
+    {
+      "name": "keski-C",
+      "fn": "fullName",
+      "args": [
+        60
+      ],
+      "expect": "keski-C (C4)"
+    },
+    {
+      "name": "A4",
+      "fn": "fullName",
+      "args": [
+        69
+      ],
+      "expect": "A4"
+    },
+    {
+      "name": "oktaavi 59",
+      "fn": "octave",
+      "args": [
+        59
+      ],
+      "expect": 3
+    },
+    {
+      "name": "valkoinen E",
+      "fn": "isWhite",
+      "args": [
+        64
+      ],
+      "expect": true
+    },
+    {
+      "name": "musta Dis",
+      "fn": "isWhite",
+      "args": [
+        63
+      ],
+      "expect": false
+    },
+    {
+      "name": "C4 diatonisena",
+      "fn": "dia",
+      "args": [
+        60
+      ],
+      "expect": 28
+    },
+    {
+      "name": "Cis piirretään C:n kohdalle",
+      "fn": "diaOf",
+      "args": [
+        61
+      ],
+      "expect": 28
+    },
+    {
+      "name": "luonnolliset C4–G4",
+      "fn": "naturals",
+      "args": [
+        60,
+        67
+      ],
+      "expect": [
+        60,
+        62,
+        64,
+        65,
+        67
+      ]
+    },
+    {
+      "name": "C4",
+      "fn": "parseNoteName",
+      "args": [
+        "C4"
+      ],
+      "expect": 60
+    },
+    {
+      "name": "F#3",
+      "fn": "parseNoteName",
+      "args": [
+        "F#3"
+      ],
+      "expect": 54
+    },
+    {
+      "name": "Bb2",
+      "fn": "parseNoteName",
+      "args": [
+        "Bb2"
+      ],
+      "expect": 46
+    },
+    {
+      "name": "tuntematon nuotti",
+      "fn": "parseNoteName",
+      "args": [
+        "X9"
+      ],
+      "throws": "Tuntematon nuotti"
+    },
+    {
+      "name": "A4 = 440 Hz",
+      "fn": "freq",
+      "args": [
+        69
+      ],
+      "expect": 440
+    },
+    {
+      "name": "C4 taajuus",
+      "fn": "freq",
+      "args": [
+        60
+      ],
+      "expect": 261.625565301
+    }
+  ]
+}

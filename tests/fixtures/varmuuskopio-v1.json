@@ -1,0 +1,25 @@
+{
+  "format": "pianokoulu-varmuuskopio",
+  "version": 1,
+  "created": "2026-12-02T18:30:00.000Z",
+  "storage": {
+    "pianokoulu.backupLast": "\"2026-12-02\"",
+    "pianokoulu.badges": "{\"eka-kappale\":\"2026-12-01\"}",
+    "pianokoulu.drillBest": "{\"0\":24}",
+    "pianokoulu.fingers": "{\"m-mj1abc\":{\"0\":1,\"1\":3}}",
+    "pianokoulu.level": "2",
+    "pianokoulu.log": "{\"2026-12-01\":912.5,\"2026-12-02\":1260}",
+    "pianokoulu.review": "{\"songs\":{\"b-tuiki\":{\"title\":\"Tuiki tuiki tähtönen\",\"stage\":0,\"due\":\"2026-12-02\",\"last\":\"2026-12-01\",\"learned\":\"2026-12-01\"}},\"cursor\":{\"d\":\"2026-12-02\",\"n\":1}}",
+    "pianokoulu.songBest": "{\"b-tuiki:wait\":{\"acc\":96,\"tempo\":1,\"d\":\"2026-12-01\"}}",
+    "pianokoulu.songLog": "[{\"id\":\"b-tuiki\",\"title\":\"Tuiki tuiki tähtönen\",\"mode\":\"wait\",\"acc\":96,\"tempo\":1,\"d\":\"2026-12-01\",\"part\":\"\"},{\"id\":\"m-mj1abc\",\"title\":\"Oma kappale\",\"mode\":\"tempo\",\"acc\":88,\"tempo\":0.8,\"d\":\"2026-12-02\",\"part\":\"1–4\"}]",
+    "pianokoulu.songs": "[{\"id\":\"m-mj1abc\",\"title\":\"Oma kappale\",\"added\":\"2026-12-01\",\"hands\":[\"R\"]}]",
+    "pianokoulu.sound": "true",
+    "pianokoulu.stats": "{\"G60\":{\"t\":[2.1,1.8,1.5],\"e\":1},\"F43\":{\"t\":[3.2],\"e\":0}}",
+    "pianokoulu.theme": "\"auto\"",
+    "pianokoulu.trouble": "{\"m-mj1abc\":{\"bars\":{\"0\":{\"e\":2,\"p\":3}}}}",
+    "pianokoulu.weekGoal": "{\"days\":4,\"min\":15}"
+  },
+  "files": {
+    "m-mj1abc": "TVRoZAAAAAYAAAABAeBNVHJrAAAAHQD/AwNPbWEAkDxag2CAPAAAkEBag2CAQAAA/y8A"
+  }
+}

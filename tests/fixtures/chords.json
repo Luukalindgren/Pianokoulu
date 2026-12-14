@@ -1,0 +1,359 @@
+{
+  "module": "js/chords.js",
+  "description": "Intervallien ja sointujen nimet, sointumerkkien jäsennys, transponointi ja tunnistus.",
+  "cases": [
+    {
+      "name": "C–E terssi",
+      "fn": "intervalName",
+      "args": [
+        60,
+        64
+      ],
+      "expect": "terssi"
+    },
+    {
+      "name": "F–H kvartti",
+      "fn": "intervalName",
+      "args": [
+        65,
+        71
+      ],
+      "expect": "kvartti"
+    },
+    {
+      "name": "alaspäin sekunti",
+      "fn": "intervalName",
+      "args": [
+        62,
+        60
+      ],
+      "expect": "sekunti"
+    },
+    {
+      "name": "oktaavi",
+      "fn": "intervalName",
+      "args": [
+        60,
+        72
+      ],
+      "expect": "oktaavi"
+    },
+    {
+      "name": "C-duuri",
+      "fn": "triadName",
+      "args": [
+        [
+          60,
+          64,
+          67
+        ]
+      ],
+      "expect": "C"
+    },
+    {
+      "name": "Dm",
+      "fn": "triadName",
+      "args": [
+        [
+          62,
+          65,
+          69
+        ]
+      ],
+      "expect": "Dm"
+    },
+    {
+      "name": "H vähennetty",
+      "fn": "triadName",
+      "args": [
+        [
+          71,
+          74,
+          77
+        ]
+      ],
+      "expect": "H°"
+    },
+    {
+      "name": "ei kolmisointu",
+      "fn": "triadName",
+      "args": [
+        [
+          60,
+          62,
+          64
+        ]
+      ],
+      "expect": null
+    },
+    {
+      "name": "jäsennä Am",
+      "fn": "parseChordSymbol",
+      "args": [
+        "Am"
+      ],
+      "expect": {
+        "root": 9,
+        "quality": "m",
+        "bass": 9,
+        "pcs": [
+          9,
+          0,
+          4
+        ],
+        "symbol": "Am"
+      }
+    },
+    {
+      "name": "jäsennä G7",
+      "fn": "parseChordSymbol",
+      "args": [
+        "G7"
+      ],
+      "expect": {
+        "root": 7,
+        "quality": "7",
+        "bass": 7,
+        "pcs": [
+          7,
+          11,
+          2,
+          5
+        ],
+        "symbol": "G7"
+      }
+    },
+    {
+      "name": "jäsennä Fmaj7",
+      "fn": "parseChordSymbol",
+      "args": [
+        "Fmaj7"
+      ],
+      "expect": {
+        "root": 5,
+        "quality": "maj7",
+        "bass": 5,
+        "pcs": [
+          5,
+          9,
+          0,
+          4
+        ],
+        "symbol": "Fmaj7"
+      }
+    },
+    {
+      "name": "jäsennä Dsus4",
+      "fn": "parseChordSymbol",
+      "args": [
+        "Dsus4"
+      ],
+      "expect": {
+        "root": 2,
+        "quality": "sus4",
+        "bass": 2,
+        "pcs": [
+          2,
+          7,
+          9
+        ],
+        "symbol": "Dsus4"
+      }
+    },
+    {
+      "name": "jäsennä C/E",
+      "fn": "parseChordSymbol",
+      "args": [
+        "C/E"
+      ],
+      "expect": {
+        "root": 0,
+        "quality": "",
+        "bass": 4,
+        "pcs": [
+          0,
+          4,
+          7
+        ],
+        "symbol": "C/E"
+      }
+    },
+    {
+      "name": "jäsennä Bb",
+      "fn": "parseChordSymbol",
+      "args": [
+        "Bb"
+      ],
+      "expect": {
+        "root": 10,
+        "quality": "",
+        "bass": 10,
+        "pcs": [
+          10,
+          2,
+          5
+        ],
+        "symbol": "B"
+      }
+    },
+    {
+      "name": "jäsennä Fis°",
+      "fn": "parseChordSymbol",
+      "args": [
+        "Fis°"
+      ],
+      "expect": {
+        "root": 6,
+        "quality": "dim",
+        "bass": 6,
+        "pcs": [
+          6,
+          9,
+          0
+        ],
+        "symbol": "Fisdim"
+      }
+    },
+    {
+      "name": "jäsennä Hm7",
+      "fn": "parseChordSymbol",
+      "args": [
+        "Hm7"
+      ],
+      "expect": {
+        "root": 11,
+        "quality": "m7",
+        "bass": 11,
+        "pcs": [
+          11,
+          2,
+          6,
+          9
+        ],
+        "symbol": "Hm7"
+      }
+    },
+    {
+      "name": "jäsennä X",
+      "fn": "parseChordSymbol",
+      "args": [
+        "X"
+      ],
+      "expect": null
+    },
+    {
+      "name": "jäsennä C/Q",
+      "fn": "parseChordSymbol",
+      "args": [
+        "C/Q"
+      ],
+      "expect": null
+    },
+    {
+      "name": "C ylös 2",
+      "fn": "transposeSymbol",
+      "args": [
+        "C",
+        2
+      ],
+      "expect": "D"
+    },
+    {
+      "name": "Am/C ylös 3",
+      "fn": "transposeSymbol",
+      "args": [
+        "Am/C",
+        3
+      ],
+      "expect": "Cm/Es"
+    },
+    {
+      "name": "G alas 7",
+      "fn": "transposeSymbol",
+      "args": [
+        "G",
+        -7
+      ],
+      "expect": "C"
+    },
+    {
+      "name": "kierto välilyönnein",
+      "fn": "parseProgression",
+      "args": [
+        "C G Am F"
+      ],
+      "expect": {
+        "chords": [
+          "C",
+          "G",
+          "Am",
+          "F"
+        ],
+        "bad": []
+      }
+    },
+    {
+      "name": "kierto tahtiviivoin ja virheellä",
+      "fn": "parseProgression",
+      "args": [
+        "C | G7 | xx | F"
+      ],
+      "expect": {
+        "chords": [
+          "C",
+          "G7",
+          "F"
+        ],
+        "bad": [
+          "xx"
+        ]
+      }
+    },
+    {
+      "name": "tunnista C-duuri",
+      "fn": "recognizeChord",
+      "args": [
+        [
+          48,
+          64,
+          67,
+          72
+        ]
+      ],
+      "expect": "C"
+    },
+    {
+      "name": "tunnista Am/C",
+      "fn": "recognizeChord",
+      "args": [
+        [
+          48,
+          57,
+          64
+        ]
+      ],
+      "expect": "Am/C"
+    },
+    {
+      "name": "tunnista G7",
+      "fn": "recognizeChord",
+      "args": [
+        [
+          43,
+          59,
+          62,
+          65
+        ]
+      ],
+      "expect": "G7"
+    },
+    {
+      "name": "tyhjä",
+      "fn": "recognizeChord",
+      "args": [
+        []
+      ],
+      "expect": null
+    }
+  ]
+}
