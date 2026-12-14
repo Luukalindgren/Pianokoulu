@@ -30,3 +30,13 @@ test('mikään nuotti ei jatku viimeisen tahdin yli', async () => {
 test('tuntematon kappale heittää virheen', async () => {
   await assert.rejects(() => loadSong('ei-ole'));
 });
+
+test('valmiiden kappaleiden sormitukset', async () => {
+  for (const s of listSongs().filter((x) => !x.own)) {
+    const song = await loadSong(s.id);
+    for (const n of song.notes) assert.ok(n.finger >= 1 && n.finger <= 5, `${s.title}: nuotilta ${n.m} @ ${n.b} puuttuu sormitus`);
+  }
+  // C-asema: oikean käden G on viides sormi viiden sormen harjoituksessa
+  const five = await loadSong('b-viisi');
+  assert.equal(five.notes.find((n) => n.part === 0 && n.m === 67).finger, 5);
+});

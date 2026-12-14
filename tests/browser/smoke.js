@@ -136,6 +136,10 @@ try {
     await sleep(150);
     await page.click('#sRhythm');
     await sleep(150);
+    await page.$eval('#sEditFingers', (e) => e.click());
+    await page.keyboard.press('3');
+    assert.match(await page.$eval('#sFingerNote', (e) => e.textContent), /^2\//);
+    await page.$eval('#sFingerDone', (e) => e.click());
     await page.click('#sView button[data-v=fall]');
     await sleep(200);
     await page.click('#sMode button[data-v=listen]');
