@@ -182,6 +182,13 @@ try {
     await sleep(500);
     await page.click('#sMode button[data-v=tempo]');
     await page.click('#sView button[data-v=staff]');
+    // Helpotettu versio
+    await page.$eval('#sVersion button[data-v="3"]', (e) => e.click());
+    await sleep(150);
+    assert.match(await page.$eval('#sMeta', (e) => e.textContent), /Vain melodia/);
+    await page.$eval('#sVersion button[data-v="0"]', (e) => e.click());
+    await sleep(150);
+    assert.doesNotMatch(await page.$eval('#sMeta', (e) => e.textContent), /Vain melodia/);
     // Esisyke: tempotilassa ensin laskenta 1-2-3-4
     assert.equal(await page.$eval('#sCountIn', (e) => e.checked), true);
     await page.click('#sPlay');

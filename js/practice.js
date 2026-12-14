@@ -14,6 +14,7 @@ import { layoutStaff, beatToSec, keyName } from './notation.js';
 import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 import * as trouble from './trouble.js';
 import * as dyn from './dynamics.js';
+import { simplify, VERSIONS } from './simplify.js';
 import { spbAt, beatsOf, leadIn, countBeat } from './countin.js';
 import * as timing from './timing.js';
 
@@ -373,7 +374,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const isBest = !prev || acc > prev.acc || (acc === prev.acc && S.tempo > prev.tempo);
     if (isBest && S.stats.hit > 0) { best[key] = { acc, tempo: S.tempo, d: store.today() }; store.save('songBest', best); }
     const log = store.load('songLog', []);
-    log.push({ id, title: S.song.title, mode: S.mode, acc, tempo: S.tempo, d: store.today(), part: S.loop ? `${S.loopA}–${S.loopB}` : '' });
+    log.push({ id, title: S.song.title + (S.version ? ` (${VERSIONS[S.version].name})` : ''), mode: S.mode, acc, tempo: S.tempo, d: store.today(), part: S.loop ? `${S.loopA}–${S.loopB}` : '' });
     store.save('songLog', log.slice(-300));
     if (!looping) {
       S.playing = false;
@@ -816,11 +817,14 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const set = (v) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === v));
     set(value);
     box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { set(b.dataset.v); onChange(b.dataset.v); }));
+    return set;
   }
 
   seg('sMode', S.mode, (v) => { S.mode = v; store.save('songMode', v); prepare(); reset(); });
   seg('sHand', S.hands, (v) => { S.hands = v; store.save('songHands', v); prepare(); reset(); });
   seg('sView', S.view, (v) => { S.view = v; store.save('songView', v); applyView(); });
+  $('sVersion').innerHTML = VERSIONS.map((v, i) => `<button data-v="${i}">${v.name}</button>`).join('');
+  const versionSeg = seg('sVersion', '0', (v) => { if (S.base && +v !== S.version) setVersion(+v); });
 
   const tempoEl = $('sTempo');
   tempoEl.addEventListener('input', () => {
@@ -882,7 +886,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   function buildParts() {
     const box = $('sParts');
     box.innerHTML = '';
-    S.song.parts.forEach((p, i) => {
+    // osat valitaan alkuperäisestä kappaleesta; helpotettu versio lasketaan niiden mukaan
+    S.base.parts.forEach((p, i) => {
       const row = document.createElement('label');
       row.className = 'row';
       const span = document.createElement('span');
@@ -896,7 +901,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       }
       sel.addEventListener('change', () => {
         p.hand = sel.value;
-        songs.saveHands(S.song.id, S.song.parts);
+        songs.saveHands(S.base.id, S.base.parts);
+        if (S.version) S.song = versioned(S.base, S.version);
         prepare(); reset();
       });
       row.append(span, sel);
@@ -905,11 +911,42 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   }
 
   async function open(id) {
-    const song = await songs.loadSong(id);
-    S.song = song;
+    S.base = await songs.loadSong(id);
+    S.version = store.load('songVersion', {})[id] || 0;
+    if (!VERSIONS[S.version]) S.version = 0;
     S.active = true;
+    show();
+  }
+
+  /** Helpotettu versio omine sormituksineen (sormitukset tallennetaan versioittain). */
+  function versioned(base, level) {
+    const song = simplify(base, level);
+    if (level) {
+      const own = store.load('fingers', {})[song.id];
+      if (own) for (const i in own) if (song.notes[i]) song.notes[i].finger = own[i];
+    }
+    return song;
+  }
+
+  function setVersion(level) {
+    S.version = level;
+    const all = store.load('songVersion', {});
+    if (level) all[S.base.id] = level; else delete all[S.base.id];
+    store.save('songVersion', all);
+    saveTrouble();
+    S.playing = false;
+    audio.allOff();
+    show();
+  }
+
+  /** Näytä S.base valitussa versiossa: nollaa tempo, silmukka ja tilastot. */
+  function show() {
+    const song = versioned(S.base, S.version);
+    S.song = song;
+    const id = song.id;
+    versionSeg(String(S.version));
     $('sTitle').textContent = song.title;
-    $('sMeta').textContent = `${keyName(song.sf)} · ${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia`;
+    $('sMeta').textContent = `${keyName(song.sf)} · ${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia` + (S.version ? ` · ${VERSIONS[S.version].name}` : '');
     tempoEl.value = 100;
     tempoEl.dispatchEvent(new Event('input'));
     loopEl.checked = false;
