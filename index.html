@@ -20,10 +20,23 @@
   <nav class="tabs">
     <button data-view="drill">Nuotinluku</button>
     <button data-view="songs">Kappaleet</button>
+    <button data-view="plan">Ohjelma</button>
     <button data-view="progress">Edistyminen</button>
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
 </header>
+
+<div class="planbar" id="planBar">
+  <div class="pbfill" id="pbFill"></div>
+  <span class="pbstep" id="pbStep"></span>
+  <b class="pbclock" id="pbClock"></b>
+  <span class="pbmsg" id="pbMsg"></span>
+  <span class="pbbtns">
+    <button id="pbPause">Tauko</button>
+    <button id="pbNext" class="primary">Seuraava</button>
+    <button id="pbStop" class="ghost">Lopeta</button>
+  </span>
+</div>
 
 <main>
   <!-- ============ NUOTINLUKU ============ -->
@@ -173,6 +186,21 @@
           <p class="note">Jos tiedostossa on yksi raita, se jaetaan käsiin keski-C:n kohdalta. Valinta tallentuu kappaleelle.</p>
         </details>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ PÄIVÄN OHJELMA ============ -->
+  <section class="view" id="view-plan">
+    <div class="card panel">
+      <h2>Päivän ohjelma</h2>
+      <p class="muted" id="plStatus"></p>
+      <div class="plsteps" id="plSteps"></div>
+      <div class="plactions">
+        <button id="plAdd">Lisää vaihe</button>
+        <button class="linkbtn" id="plReset">Palauta oletusohjelma</button>
+        <span class="pltotal" id="plTotal"></span>
+      </div>
+      <button class="primary big" id="plStart">Aloita ohjelma</button>
     </div>
   </section>
 
