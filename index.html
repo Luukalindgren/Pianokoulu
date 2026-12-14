@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
+<script>/* teema ennen ensimmäistä piirtoa, ettei sivu välähdä */try{var t=JSON.parse(localStorage.getItem('pianokoulu.theme')||'"auto"');if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header class="top">
@@ -19,10 +20,24 @@
   <nav class="tabs">
     <button data-view="drill">Nuotinluku</button>
     <button data-view="songs">Kappaleet</button>
+    <button data-view="train">Rytmi &amp; korva</button>
+    <button data-view="plan">Ohjelma</button>
     <button data-view="progress">Edistyminen</button>
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
 </header>
+
+<div class="planbar" id="planBar">
+  <div class="pbfill" id="pbFill"></div>
+  <span class="pbstep" id="pbStep"></span>
+  <b class="pbclock" id="pbClock"></b>
+  <span class="pbmsg" id="pbMsg"></span>
+  <span class="pbbtns">
+    <button id="pbPause">Tauko</button>
+    <button id="pbNext" class="primary">Seuraava</button>
+    <button id="pbStop" class="ghost">Lopeta</button>
+  </span>
+</div>
 
 <main>
   <!-- ============ NUOTINLUKU ============ -->
@@ -33,6 +48,12 @@
           <button data-mode="play">Soita</button>
           <button data-mode="name">Nimeä</button>
           <button data-mode="time">Aikahaaste</button>
+          <button data-mode="chord">Soinnut</button>
+          <button data-mode="sight">Prima vista</button>
+        </div>
+        <div class="seg sub" id="dChordKind">
+          <button data-k="int">Intervallit</button>
+          <button data-k="tri">Kolmisoinnut</button>
         </div>
         <div class="help" id="dHelp"></div>
         <div class="staffwrap">
@@ -47,6 +68,8 @@
         </div>
         <div class="feedback" id="dFeedback">&nbsp;</div>
         <div class="namebtns" id="dNames"></div>
+        <div class="namebtns words" id="dChordNames"></div>
+        <div class="sightbar" id="dSight"><button class="primary" id="dSightNew">Uusi melodia</button></div>
         <div class="banner" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
       </div>
     </div>
@@ -74,6 +97,8 @@
         <h2>Asetukset</h2>
         <label class="row">Näytä nuotin nimi (vihje)
           <span class="switch"><input type="checkbox" id="dHints"><span></span></span></label>
+        <label class="row">Teema
+          <select id="themeSel"><option value="auto">Järjestelmän mukaan</option><option value="light">Vaalea</option><option value="dark">Tumma</option></select></label>
         <label class="row">Ääni ruudun koskettimille
           <span class="switch"><input type="checkbox" id="soundToggle" checked><span></span></span></label>
         <div class="note">Tietokoneella näppäimet A S D F G H J K soittavat valkoiset koskettimet ja W E T Y U mustat. Z ja X vaihtavat oktaavia (nyt <b id="octNow">4</b>).
@@ -88,10 +113,10 @@
       <div class="card panel libhead">
         <div>
           <h2>Kappaleet</h2>
-          <p class="muted">Valitse kappale tai tuo oma MIDI-tiedosto (.mid). Tiedosto tallentuu tähän selaimeen.</p>
+          <p class="muted">Valitse kappale tai tuo oma MIDI-tiedosto (.mid) tai MusicXML-nuotti (.musicxml, .mxl), esim. MuseScoresta. Tiedosto tallentuu tähän selaimeen.</p>
         </div>
         <div>
-          <button class="primary" id="sImportBtn">Tuo MIDI-tiedosto</button>
+          <button class="primary" id="sImportBtn">Tuo tiedosto</button>
           <input type="file" id="sFile" multiple hidden>
         </div>
       </div>
@@ -110,7 +135,19 @@
         </div>
         <div class="progress"><div id="sProgress"></div></div>
         <div class="info" id="sInfo"></div>
+        <div class="dyn" id="sDyn"></div>
         <div class="summary" id="sSummary"></div>
+        <div class="fingerbar" id="sFingerBar">
+          <span id="sFingerNote"></span>
+          <div class="fbtns">
+            <button id="sFingerPrev" aria-label="Edellinen">‹</button>
+            <button data-f="1">1</button><button data-f="2">2</button><button data-f="3">3</button><button data-f="4">4</button><button data-f="5">5</button>
+            <button data-f="0" aria-label="Poista sormitus">×</button>
+            <button id="sFingerNext" aria-label="Seuraava">›</button>
+            <button id="sFingerDone" class="primary">Valmis</button>
+          </div>
+          <small class="muted">1 = peukalo … 5 = pikkusormi. Voit myös painaa numeroita näppäimistöltä tai soittaa nuotin pianolla valitaksesi sen.</small>
+        </div>
         <div id="sStaffCard"><canvas id="sStaff"></canvas></div>
       </div>
 
@@ -154,15 +191,100 @@
         <div class="optgroup toggles">
           <label class="check"><input type="checkbox" id="sAccomp"> Soita toinen käsi taustalle</label>
           <label class="check"><input type="checkbox" id="sKeysHint"> Näytä seuraavat koskettimet</label>
+          <label class="check"><input type="checkbox" id="sRhythm"> Rytmimerkintä</label>
+          <label class="check"><input type="checkbox" id="sFingers"> Sormitukset</label>
+          <label class="check"><input type="checkbox" id="sDynamics"> Dynamiikka</label>
           <label class="check"><input type="checkbox" id="sNames"> Nuottinimet</label>
           <label class="check"><input type="checkbox" id="sMetro"> Metronomi</label>
         </div>
+        <div class="trouble" id="sTrouble"></div>
+        <button id="sEditFingers" class="small">Muokkaa sormituksia</button>
         <details class="parts">
           <summary>Raidat ja kädet</summary>
           <div id="sParts"></div>
           <p class="note">Jos tiedostossa on yksi raita, se jaetaan käsiin keski-C:n kohdalta. Valinta tallentuu kappaleelle.</p>
         </details>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ RYTMI JA KORVAKUULO ============ -->
+  <section class="view grid2" id="view-train">
+    <div class="col">
+      <div class="card">
+        <div class="seg modes" id="tKind">
+          <button data-kind="rhythm">Rytmi</button>
+          <button data-kind="ear">Korvakuulo</button>
+        </div>
+
+        <div id="rBox">
+          <div class="help">Kuuntele kuvio, paina Aloita ja taputa rytmi metronomin tahdissa: mikä tahansa piano­kosketin, välilyönti tai alla oleva taputusalue. Ensin tulee yksi tahti esilaskua.</div>
+          <svg id="rStaff" class="rstaff" viewBox="0 0 400 96" role="img" aria-label="Rytmikuvio"></svg>
+          <div class="feedback" id="rFeedback">&nbsp;</div>
+          <div class="rbtns">
+            <button id="rListen">Kuuntele</button>
+            <button class="primary" id="rStart">Aloita</button>
+          </div>
+          <button class="tappad" id="rPad">Taputa</button>
+          <div class="summary rsum" id="rSummary"></div>
+        </div>
+
+        <div id="eBox">
+          <div class="help" id="eHelp"></div>
+          <div class="eprompt" id="ePrompt"></div>
+          <div class="feedback" id="eFeedback">&nbsp;</div>
+          <div class="rbtns">
+            <button id="eReplay">Soita uudelleen</button>
+            <button id="eSkip">Näytä vastaus</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card panel" id="rSide">
+        <h2>Rytmikuvio</h2>
+        <div class="levels" id="rPatterns"></div>
+        <div class="optgroup">
+          <span class="lab">Tempo <b id="rBpmVal">80</b> lyöntiä/min</span>
+          <input type="range" id="rBpm" min="40" max="160" step="5" value="80">
+        </div>
+        <div class="optgroup">
+          <span class="lab">Viiveen korjaus <b id="rLatVal">0 ms</b></span>
+          <input type="range" id="rLat" min="-100" max="250" step="5" value="0">
+          <div class="note">Jos tulos on aina selvästi jäljessä (esim. Bluetooth-kuulokkeilla), siirrä korjausta saman verran oikealle.</div>
+        </div>
+      </div>
+      <div class="card panel" id="eSide">
+        <h2>Taso</h2>
+        <div class="levels" id="eLevels"></div>
+        <label class="row">Oktaavilla ei väliä (nuotit)
+          <span class="switch"><input type="checkbox" id="eAnyOct"><span></span></span></label>
+      </div>
+      <div class="card panel" id="eStatsCard">
+        <h2>Tämä kerta</h2>
+        <div class="stats">
+          <div class="stat"><b id="eOk">0</b><span>oikein</span></div>
+          <div class="stat"><b id="eBad">0</b><span>virheitä</span></div>
+          <div class="stat"><b id="eStreak">0</b><span>putki</span></div>
+        </div>
+        <ul class="slow" id="eWeak"></ul>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============ PÄIVÄN OHJELMA ============ -->
+  <section class="view" id="view-plan">
+    <div class="card panel">
+      <h2>Päivän ohjelma</h2>
+      <p class="muted" id="plStatus"></p>
+      <div class="plsteps" id="plSteps"></div>
+      <div class="plactions">
+        <button id="plAdd">Lisää vaihe</button>
+        <button class="linkbtn" id="plReset">Palauta oletusohjelma</button>
+        <span class="pltotal" id="plTotal"></span>
+      </div>
+      <button class="primary big" id="plStart">Aloita ohjelma</button>
     </div>
   </section>
 

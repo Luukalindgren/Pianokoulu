@@ -2,7 +2,7 @@
 
 Sävellykset ovat tekijänoikeudesta vapaita (public domain). MIDI-tiedostot on tehty [Mutopia Projectin](https://www.mutopiaproject.org/) LilyPond-nuottilähteistä ([lähdekoodi GitHubissa](https://github.com/MutopiaProject/MutopiaProject), commit 386c760). Nuotinnokset ovat vapaaehtoisten tekemiä, ja niiden lisenssi on alla.
 
-Muunnos: LilyPond 2.24 (`convert-ly`, toistot auki `\unfoldRepeats`), sen jälkeen `node tools/classics.mjs tuo <tiedosto.midi> <id>` siistii raidat käsille ja `node tools/classics.mjs koosta` päivittää `js/classics-data.js`:n. Muutoksena alkuperäiseen: toistot kirjoitettu auki, viivastot yhdistetty yhdeksi raidaksi kättä kohti.
+Muunnos: LilyPond 2.24 (`convert-ly`, toistot auki `\unfoldRepeats`), sen jälkeen `node tools/classics.mjs tuo <tiedosto.midi> <id>` siistii raidat käsille ja `node tools/classics.mjs koosta` päivittää `js/classics-data.js`:n. Muutoksena alkuperäiseen: toistot kirjoitettu auki, viivastot yhdistetty yhdeksi raidaksi kättä kohti ja kohotahdin eteen lisätty tauko (Für Elise 1/8, Chopin 1/4, Iloinen talonpoika 1/8, Unelmia 1/4, Vanha ranskalainen laulu 1/8), jotta tahtiviivat osuvat oikein.
 
 CC BY-SA -lisensoidut MIDI-tiedostot (merkitty alla) ovat muokattuja versioita, ja niitä saa jakaa samalla lisenssillä alkuperäinen nuotintaja mainiten.
 

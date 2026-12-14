@@ -1,10 +1,12 @@
 // Klassikkokirjaston työkalu.
 //
-//   node tools/classics.mjs tuo <lähde.mid> <id>
+//   node tools/classics.mjs tuo <lähde.mid> <id> [kohotahti]
 //       Siistii (esim. LilyPondin tuottaman) MIDI-tiedoston kirjastoon: songs/klassikot/<id>.mid.
 //       Jokainen nuottiraita (= nuottiviivasto) yhdistetään yhdeksi raidaksi yhdelle kanavalle,
 //       ja raidat nimetään käsien mukaan: ylin viivasto "Oikea käsi", alin "Vasen käsi".
 //       Tempo- ja tahtilajitiedot säilyvät, dynamiikka (nuottien voimakkuudet) myös.
+//       Kohotahti (LilyPondin \partial, esim. 1/8) annetaan murtolukuna kokonuotista: MIDI ei
+//       kerro sitä, joten kappaleen alkuun lisätään tauko, jotta tahtiviivat osuvat oikein.
 //
 //   node tools/classics.mjs koosta
 //       Kokoaa songs/klassikot/*.mid -tiedostot moduuliksi js/classics-data.js (base64),
@@ -45,7 +47,23 @@ const metaText = (tick, type, text) => {
 };
 
 /** Siisti jäsennetty MIDI kahden käden (tai useamman viivaston) tiedostoksi. */
-export function normalize(midi) {
+export function normalize(midi, pickup = 0) {
+  // Kohotahti: siirrä kaikkea eteenpäin niin, että ensimmäinen kokonainen tahti alkaa tahtiviivalta.
+  let shift = 0;
+  if (pickup > 0) {
+    const sig = midi.timeSigs.find((x) => x.tick === 0) || { num: 4, den: 4 };
+    const bar = (midi.ppq * 4 * sig.num) / sig.den;
+    shift = Math.round(bar - pickup * 4 * midi.ppq);
+    if (shift <= 0) throw new Error('Kohotahti on pidempi kuin tahti.');
+  }
+  const at = (tick) => (tick > 0 ? tick + shift : 0);
+  midi = {
+    ...midi,
+    tempos: midi.tempos.map((t) => ({ ...t, tick: at(t.tick) })),
+    timeSigs: midi.timeSigs.map((t) => ({ ...t, tick: at(t.tick) })),
+    tracks: midi.tracks.map((tr) => ({ ...tr, notes: tr.notes.map((n) => ({ ...n, start: n.start + shift, end: n.end + shift })) })),
+  };
+
   const noteTracks = midi.tracks.filter((t) => t.notes.some((n) => n.ch !== 9));
   if (!noteTracks.length) throw new Error('Tiedostossa ei ole nuotteja.');
   const names = noteTracks.length === 1 ? ['Piano']
@@ -93,15 +111,23 @@ export function buildDataModule() {
     + `export const CLASSICS_DATA = {\n${lines.join('\n')}\n};\n`;
 }
 
-const [cmd, a, b] = process.argv.slice(2);
+function fraction(str) {
+  if (!str) return 0;
+  const [n, d] = str.split('/').map(Number);
+  const v = d ? n / d : n;
+  if (!(v > 0)) throw new Error('Kohotahti murtolukuna, esim. 1/8');
+  return v;
+}
+
+const [cmd, a, b, c] = process.argv.slice(2);
 if (cmd === 'tuo' && a && b) {
-  const out = normalize(readMidi(a));
+  const out = normalize(readMidi(a), fraction(c));
   writeFileSync(join(dir, b + '.mid'), out);
   console.log(`songs/klassikot/${b}.mid`, out.length, 'tavua');
 } else if (cmd === 'koosta') {
   writeFileSync(join(root, 'js/classics-data.js'), buildDataModule());
   console.log('js/classics-data.js päivitetty');
 } else if (cmd) {
-  console.error('Käyttö: node tools/classics.mjs tuo <lähde.mid> <id> | koosta');
+  console.error('Käyttö: node tools/classics.mjs tuo <lähde.mid> <id> [kohotahti, esim. 1/8] | koosta');
   process.exit(1);
 }

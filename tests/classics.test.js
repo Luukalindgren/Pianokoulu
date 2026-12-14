@@ -42,7 +42,7 @@ test('classics-data.js vastaa songs/klassikot-kansion tiedostoja', () => {
   assert.equal(now, buildDataModule(), 'aja: node tools/classics.mjs koosta');
 });
 
-test('jokaisella klassikko-MIDIllä on lähdetiedot ja jokainen latautuu', () => {
+test('jokaisella klassikko-MIDIllä on lähdetiedot ja jokainen latautuu', async () => {
   const files = readdirSync(join(root, 'songs/klassikot')).filter((f) => f.endsWith('.mid')).map((f) => f.slice(0, -4));
   assert.deepEqual(CLASSICS.map((c) => c.id).sort(), files.sort(), 'jokaisella tiedostolla rivi js/classics.js:ssä');
   const lahteet = readFileSync(join(root, 'songs/klassikot/LÄHTEET.md'), 'utf8');
@@ -51,10 +51,25 @@ test('jokaisella klassikko-MIDIllä on lähdetiedot ja jokainen latautuu', () =>
   for (const c of CLASSICS) {
     assert.ok(['CC0-1.0', 'CC-BY-SA-4.0', 'CC-BY-4.0', 'Public Domain'].includes(c.license), c.id);
     assert.ok(lahteet.includes(c.src), `${c.id} puuttuu LÄHTEET.md:stä`);
-    const song = loadSong('k-' + c.id);
+    const song = await loadSong('k-' + c.id);
     assert.ok(song.notes.length > 20, c.id);
     assert.ok(song.duration > 10, c.id);
     assert.ok(song.notes.every((n) => n.m >= 21 && n.m <= 108), c.id);
     assert.deepEqual(song.parts.map((p) => p.hand), ['R', 'L'], c.id);
   }
+});
+
+test('kohotahti siirtää nuotit niin, että ensimmäinen kokonainen tahti alkaa tahtiviivalta', () => {
+  // 3/8-tahti, kahdeksasosan kohotahti: ensimmäinen kokonainen tahti alkaa tickistä 240
+  const raw = midiFile(1, 480, [
+    track([tempo(0, 60), timeSig(0, 3, 8)]),
+    track([on(0, 0, 76), off(240, 0, 76), on(240, 0, 69), off(960, 0, 69)]),
+    track([on(240, 1, 45), off(960, 1, 45)]),
+  ]);
+  const midi = parseMidi(buf(normalize(parseMidi(raw), 1 / 8)));
+  const rh = midi.tracks.find((t) => t.name === 'Oikea käsi').notes;
+  assert.equal(rh.find((n) => n.note === 76).start, 480); // 720 (tahti) - 240 (kohotahti)
+  assert.equal(rh.find((n) => n.note === 69).start, 720);
+  assert.equal(midi.timeSigs[0].tick, 0);
+  assert.throws(() => normalize(parseMidi(raw), 1 / 2));
 });

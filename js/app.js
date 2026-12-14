@@ -3,8 +3,11 @@ import { initMidi, onStatus, onOctave, setSound } from './input.js';
 import { Keyboard } from './keyboard.js';
 import { createDrill, LEVELS } from './drill.js';
 import { createPractice } from './practice.js';
+import { createTrainers } from './trainers.js';
 import * as songs from './songs.js';
 import * as store from './storage.js';
+import { getTheme, setTheme } from './theme.js';
+import { createPlanView } from './planview.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,6 +52,7 @@ function updateToday() {
 const keyboard = new Keyboard($('kbdock'), $('kbinner'), $('kb'));
 const drill = createDrill({ keyboard, onPractice });
 const practice = createPractice({ keyboard, onPractice, showLibrary: () => showSongs() });
+const trainers = createTrainers({ keyboard, onPractice });
 
 let view = 'drill';
 function setView(v) {
@@ -61,7 +65,9 @@ function setView(v) {
   if (v === 'songs') { if (practiceOpenId) { showPractice(); practice.resume(); } else showSongs(); }
   else practice.pause();
   if (v === 'progress') { renderProgress(); }
-  $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) ? '' : 'none';
+  if (v === 'plan') plan.render();
+  if (v === 'train') trainers.activate(); else trainers.deactivate();
+  $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) || (v === 'train' && trainers.wantsKeyboard()) ? '' : 'none';
 }
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
@@ -115,7 +121,7 @@ function renderLibrary() {
       del.title = 'Poista';
       del.textContent = 'Poista';
       del.addEventListener('click', () => {
-        if (confirm(`Poistetaanko "${s.title}"?`)) { songs.deleteSong(s.id); renderLibrary(); }
+        if (confirm(`Poistetaanko "${s.title}"?`)) songs.deleteSong(s.id).then(renderLibrary);
       });
       card.append(ren, del);
     }
@@ -123,11 +129,11 @@ function renderLibrary() {
   }
 }
 
-function openSong(id) {
+async function openSong(id) {
   try {
     practiceOpenId = id;
     showPractice();
-    practice.open(id);
+    await practice.open(id);
     store.save('lastSong', id);
   } catch (e) {
     practiceOpenId = null;
@@ -221,12 +227,13 @@ function renderProgress() {
   }
 }
 
-$('pExport').addEventListener('click', () => {
+$('pExport').addEventListener('click', async () => {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (k.startsWith('pianokoulu.')) data[k] = localStorage.getItem(k);
   }
+  data.files = await songs.exportFiles();
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -239,6 +246,7 @@ $('pImport').addEventListener('change', async (e) => {
   try {
     const data = JSON.parse(await f.text());
     for (const k in data) if (k.startsWith('pianokoulu.')) localStorage.setItem(k, data[k]);
+    if (data.files) await songs.importBackupFiles(data.files);
     location.reload();
   } catch (err) { alert('Varmuuskopion lukeminen epäonnistui.'); }
 });
@@ -253,6 +261,13 @@ const soundEl = $('soundToggle');
 soundEl.checked = store.load('sound', true);
 setSound(soundEl.checked);
 soundEl.addEventListener('change', () => { setSound(soundEl.checked); store.save('sound', soundEl.checked); });
+
+const themeEl = $('themeSel');
+themeEl.value = getTheme();
+themeEl.addEventListener('change', () => setTheme(themeEl.value));
+
+songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
+const plan = createPlanView({ setView, openSong });
 
 initMidi();
 updateToday();

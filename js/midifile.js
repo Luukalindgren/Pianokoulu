@@ -1,4 +1,5 @@
 // Standard MIDI File -lukija (formaatit 0 ja 1) ja muunnos harjoiteltavaksi kappaleeksi.
+import { estimateKey } from './notation.js';
 
 export function parseMidi(buffer) {
   const d = new Uint8Array(buffer);
@@ -19,6 +20,7 @@ export function parseMidi(buffer) {
 
   const tempos = [];
   const timeSigs = [];
+  const keySigs = [];
   const tracks = [];
   for (let ti = 0; ti < ntracks && p + 8 <= d.length; ti++) {
     const id = str4();
@@ -41,6 +43,7 @@ export function parseMidi(buffer) {
         p += l;
         if (type === 0x51 && l === 3) tempos.push({ tick, us: (data[0] << 16) | (data[1] << 8) | data[2] });
         else if (type === 0x58 && l >= 2) timeSigs.push({ tick, num: data[0], den: Math.pow(2, data[1]) });
+        else if (type === 0x59 && l >= 2) keySigs.push({ tick, sf: data[0] > 127 ? data[0] - 256 : data[0], minor: data[1] === 1 });
         else if (type === 0x03 && !trackName) trackName = latin1(data);
         else if (type === 0x2f) break;
       } else if (status === 0xf0 || status === 0xf7) {
@@ -67,7 +70,7 @@ export function parseMidi(buffer) {
     tracks.push({ name: trackName, notes });
     p = end;
   }
-  return { format, ppq: division, tempos, timeSigs, tracks };
+  return { format, ppq: division, tempos, timeSigs, keySigs, tracks };
 }
 
 function latin1(arr) {
@@ -119,7 +122,7 @@ export function midiToSong(midi, title) {
       sum += n.note;
       maxTick = Math.max(maxTick, n.end);
       const t = toSec(n.start);
-      notes.push({ m: n.note, t, d: Math.max(0.05, toSec(n.end) - t), v: n.vel, part: pi });
+      notes.push({ m: n.note, t, d: Math.max(0.05, toSec(n.end) - t), v: n.vel, part: pi, b: n.start / ppq, bd: (n.end - n.start) / ppq });
     }
     p.avg = sum / p.notes.length;
     p.count = p.notes.length;
@@ -131,24 +134,31 @@ export function midiToSong(midi, title) {
   const sigs = midi.timeSigs.slice().sort((a, b) => a.tick - b.tick);
   if (!sigs.length || sigs[0].tick > 0) sigs.unshift({ tick: 0, num: 4, den: 4 });
   const bars = [];
+  const barsB = [];
   let si = 0, tick = 0;
-  while (tick <= maxTick + 1 && bars.length < 5000) {
+  while (bars.length < 5000) {
     while (si + 1 < sigs.length && sigs[si + 1].tick <= tick) si++;
     bars.push(toSec(tick));
+    barsB.push(tick / ppq);
+    if (tick >= maxTick) break;
     tick += Math.round((ppq * 4 * sigs[si].num) / sigs[si].den);
   }
+  const keySig = midi.keySigs.slice().sort((a, b) => a.tick - b.tick)[0];
 
   return finishSong({
     title,
     notes,
     parts: parts.map((p) => ({ name: p.name, avg: p.avg, count: p.count })),
     bars,
+    barsB,
+    tmap: map.map((e) => ({ b: e.tick / ppq, t: e.sec, spb: e.us / 1e6 })),
+    sf: keySig ? Math.max(-7, Math.min(7, keySig.sf)) : null, // null = arvataan nuoteista
     bpm: Math.round(60e6 / tempos[0].us),
     timeSig: `${sigs[0].num}/${sigs[0].den}`,
   });
 }
 
-/** Oletuskäsijako ja kesto. Käsi: 'R' oikea, 'L' vasen, 'S' jaetaan keski-C:n kohdalta, 'X' pois. */
+/** Oletuskäsijako, kesto ja sävellaji. Käsi: 'R' oikea, 'L' vasen, 'S' jaetaan keski-C:n kohdalta, 'X' pois. */
 export function finishSong(song) {
   const ps = song.parts;
   if (!ps.every((p) => p.hand)) {
@@ -162,5 +172,6 @@ export function finishSong(song) {
   }
   const last = song.notes.reduce((a, n) => Math.max(a, n.t + n.d), 0);
   song.duration = last;
+  if (song.sf === null || song.sf === undefined) song.sf = estimateKey(song.notes);
   return song;
 }
