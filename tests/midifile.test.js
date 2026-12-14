@@ -75,3 +75,23 @@ test('sulkematon nuotti päättyy raidan loppuun', () => {
   assert.equal(song.notes.length, 1);
   assert.ok(close(song.notes[0].d, 1));
 });
+
+test('iskut, tempokartta ja sävellaji', () => {
+  const keySig = (tick, sf) => [tick, 0xff, 0x59, 2, sf < 0 ? 256 + sf : sf, 0];
+  const buf = midiFile(1, PPQ, [
+    track([tempo(0, 60), keySig(0, -2)]),
+    track([on(240, 0, 70), off(720, 0, 70)]),
+  ]);
+  const song = midiToSong(parseMidi(buf), 'b');
+  assert.equal(song.sf, -2);
+  assert.ok(close(song.notes[0].b, 0.5));
+  assert.ok(close(song.notes[0].bd, 1));
+  assert.deepEqual(song.tmap, [{ b: 0, t: 0, spb: 1 }]);
+  assert.deepEqual(song.barsB, [0, 4]);
+});
+
+test('sävellaji arvataan, jos tiedostossa ei ole sitä', () => {
+  const notes = [67, 69, 71, 72, 74, 76, 78, 79].flatMap((m, i) => [on(i * 480, 0, m), off(i * 480 + 470, 0, m)]);
+  const song = midiToSong(parseMidi(midiFile(0, PPQ, [track(notes)])), 'g');
+  assert.equal(song.sf, 1);
+});

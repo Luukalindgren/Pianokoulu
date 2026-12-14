@@ -91,6 +91,10 @@ try {
   });
 
   await step('kappaleet: näkymät ja tilat', async () => {
+    await page.click('#sRhythm'); // yksinkertainen nuottikuva
+    await sleep(150);
+    await page.click('#sRhythm');
+    await sleep(150);
     await page.click('#sView button[data-v=fall]');
     await sleep(200);
     await page.click('#sMode button[data-v=listen]');

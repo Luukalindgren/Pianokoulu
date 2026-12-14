@@ -17,7 +17,7 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - **Odota**: kappale etenee ja pysähtyy jokaiseen nuottiin tai sointuun, kunnes soitat sen.
 - **Tempo**: kappale etenee valitulla tempolla (25–150 %), osumat ja ohitukset lasketaan. Alussa tahdin esilaskenta.
 - **Kuuntele**: sivu soittaa kappaleen ja näyttää koskettimet.
-- Näkymänä nuotit isolla nuottiviivastolla tai putoavat nuotit koskettimiston yllä.
+- Näkymänä nuotit isolla nuottiviivastolla tai putoavat nuotit koskettimiston yllä. Nuottikuvassa on oikeat nuottiarvot, tauot, palkit ja etumerkit; sävellaji luetaan tiedostosta tai päätellään nuoteista.
 - Oikea, vasen tai molemmat kädet, toinen käsi voi soida taustalla. Tahtivälin toisto (silmukka), metronomi.
 - Raidat voi jakaa käsille itse, jos automaattinen jako menee väärin.
 
@@ -71,6 +71,11 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/app.js` | Välilehdet, harjoitusaika, edistymisnäkymä |
 | `js/drill.js` | Nuotinlukutreeni |
 | `js/practice.js` | Kappaleharjoittelu ja sen piirto |
+| `js/notation.js` | Sävellaji, nuottien kirjoitusasu ja rytmin asettelu |
+| `js/notedraw.js` | Nuottikuvan piirto |
+| `js/glyphs.js` | Nuottimerkit (Bravura) |
+| `js/theme.js` | Vaalea ja tumma teema |
+| `js/db.js` | IndexedDB-tallennus MIDI-tiedostoille |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
 | `js/midifile.js` | MIDI-tiedostojen lukija |
 | `js/input.js` | Web MIDI, tietokoneen näppäimet |

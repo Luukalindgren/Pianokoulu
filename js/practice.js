@@ -10,6 +10,8 @@ import * as audio from './audio.js';
 import * as store from './storage.js';
 import * as songs from './songs.js';
 import { colors } from './theme.js';
+import { layoutStaff, beatToSec, keyName } from './notation.js';
+import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
@@ -37,6 +39,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     keysHint: store.load('songKeysHint', true),
     names: store.load('songNames', false),
     metro: store.load('songMetro', false),
+    rhythm: store.load('songRhythm', true),
+    events: { G: [], F: [] },
     autoTempo: store.load('songAutoTempo', false),
     time: 0,
     playing: false,
@@ -82,10 +86,24 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       if (cur && n.t - cur.t < 0.045) cur.notes.push(n);
       else { cur = { t: n.t, notes: [n] }; S.steps.push(cur); }
     }
+    layoutNotation();
     let lo = 127, hi = 0;
     for (const n of S.notes) { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); }
     if (lo > hi) { lo = 48; hi = 72; }
     keyboard.setRange(Math.min(lo, 60), Math.max(hi, 60), 60);
+  }
+
+  /** Nuottikuva (rytmit, tauot, etumerkit) kummallekin viivastolle. */
+  function layoutNotation() {
+    const song = S.song;
+    const [num, den] = song.timeSig.split('/').map(Number);
+    const beatGroup = den === 8 && num % 3 === 0 ? 1.5 : 1;
+    for (const staff of ['G', 'F']) {
+      const notes = S.notes.filter((n) => n.staff === staff).map((n) => ({ m: n.m, b: n.b, bd: n.bd, ref: n }));
+      const ev = layoutStaff(notes, song.barsB, { sf: song.sf, bottomDia: BOTTOM_DIA[staff], beatGroup });
+      for (const e of ev) { e.t = beatToSec(song.tmap, e.b); e.tEnd = beatToSec(song.tmap, e.b + e.len); }
+      S.events[staff] = ev;
+    }
   }
 
   function barCount() { return Math.max(1, S.song.bars.filter((b) => b < S.song.duration - 0.01).length); }
@@ -325,7 +343,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const k = H / 222;
     const Y = (u) => (u - 20) * k; // näkymän yksiköt -> pikselit
     const BOT = { G: 100, F: 200 };
-    const clefW = 42 * k;
+    const clefW = (40 + keySigWidth(S.song.sf)) * k;
     const playX = Math.max(clefW + 30, W * 0.28);
     const pps = 120 * k * S.zoom;
     const xOf = (t) => playX + (t - S.time) * pps;
@@ -364,7 +382,26 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const t0 = S.time - playX / pps - S.maxD;
     const t1 = S.time + (W - playX) / pps;
     const step = S.mode === 'wait' ? S.steps[S.stepIdx] : null;
-    for (let i = lowerBound(t0); i < S.notes.length && S.notes[i].t <= t1; i++) {
+    if (S.rhythm) {
+      const colorOf = (cn) => {
+        const n = cn.ref;
+        if (n.st === 1) return COL.ok;
+        if (n.st === 2) return COL.bad;
+        if (step && step.notes.includes(n)) return COL.accent;
+        return n.active || S.mode === 'listen' ? COL.ink : COL.grey;
+      };
+      for (const staff of ['G', 'F']) {
+        const ev = S.events[staff];
+        let a = 0, b = ev.length;
+        while (a < b) { const mid = (a + b) >> 1; if (ev[mid].tEnd < t0) a = mid + 1; else b = mid; }
+        let e2 = a;
+        while (e2 < ev.length && ev[e2].t <= t1 + 1) e2++;
+        // palkkiryhmän alku voi olla ruudun ulkopuolella: aloita ryhmän ensimmäisestä
+        while (a > 0 && ev[a].beam && ev[a - 1].beam === ev[a].beam) a--;
+        drawEvents(c, ev.slice(a, e2), { Y, BOT, k, xOf, staff, ink: COL.ink, restColor: COL.ink, colorOf, names: S.names, xMin: clefW, xMax: W });
+      }
+    }
+    for (let i = lowerBound(t0); !S.rhythm && i < S.notes.length && S.notes[i].t <= t1; i++) {
       const n = S.notes[i];
       const x = xOf(n.t);
       if (x + n.d * pps < clefW) continue;
@@ -413,6 +450,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     c.fillStyle = COL.ink;
     c.save(); c.translate(8 * k, Y(90)); c.scale(k, k); c.fill(clefG); c.restore();
     c.save(); c.translate(8 * k, Y(170)); c.scale(k, k); c.fill(clefF); c.restore();
+    drawKeySignature(c, S.song.sf, 40 * k, { Y, BOT, k }, COL.ink);
 
     // soittokohta
     c.strokeStyle = COL.accent;
@@ -528,6 +566,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   toggle('sKeysHint', 'songKeysHint', 'keysHint');
   toggle('sNames', 'songNames', 'names', () => keyboard.setShowNames(S.names));
   toggle('sMetro', 'songMetro', 'metro');
+  toggle('sRhythm', 'songRhythm', 'rhythm');
   toggle('sAutoTempo', 'songAutoTempo', 'autoTempo');
 
   const loopEl = $('sLoop'), fromEl = $('sFrom'), toEl = $('sTo');
@@ -587,7 +626,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     S.song = song;
     S.active = true;
     $('sTitle').textContent = song.title;
-    $('sMeta').textContent = `${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia`;
+    $('sMeta').textContent = `${keyName(song.sf)} · ${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia`;
     tempoEl.value = 100;
     tempoEl.dispatchEvent(new Event('input'));
     loopEl.checked = false;
