@@ -312,6 +312,30 @@ try {
     assert.ok(!(await visible('#planBar')));
   });
 
+  await step('kertaus: erääntynyt kappale näkyy kirjastossa, ohjelmistossa ja ohjelmassa', async () => {
+    await page.evaluate(() => {
+      const d = new Date(); d.setDate(d.getDate() - 3);
+      const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('pianokoulu.songLog', JSON.stringify([{ id: 'b-tuiki', title: 'Tuiki tuiki tähtönen', mode: 'wait', acc: 96, tempo: 1, d: day, part: '' }]));
+      localStorage.setItem('pianokoulu.plan', JSON.stringify([{ type: 'review', min: 1 }]));
+      localStorage.setItem('pianokoulu.view', '"songs"');
+    });
+    await page.reload({ waitUntil: 'networkidle0' });
+    if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
+    await sleep(200);
+    assert.match(await page.$eval('#sDue', (e) => e.textContent), /Tuiki/);
+    assert.equal(await page.$$eval('.duebadge', (e) => e.length), 1);
+    await page.click('nav.tabs button[data-view=progress]');
+    await sleep(100);
+    assert.match(await page.$eval('#pRep', (e) => e.textContent), /Tuiki.*myöhässä/);
+    await page.click('nav.tabs button[data-view=plan]');
+    await page.click('#plStart');
+    await sleep(400);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'Tuiki tuiki tähtönen');
+    await page.click('#pbStop');
+    await sleep(100);
+  });
+
   await step('edistyminen', async () => {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
