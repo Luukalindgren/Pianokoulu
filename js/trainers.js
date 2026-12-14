@@ -5,7 +5,7 @@ import { onInput } from './input.js';
 import { name, octave } from './music.js';
 import * as store from './storage.js';
 import { PATTERNS, BEATS_PER_BAR, countLabel, beatMs, expectedTimes, hitWindow, matchTaps, summarize, describeOffset, grade } from './rhythm.js';
-import { EAR_LEVELS, makeQuestion, isCorrect, describe, statKey } from './ear.js';
+import { EAR_LEVELS, makeQuestion, isCorrect, describe, statKey, isChordAnswer, chordStep, melodyStep } from './ear.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -253,6 +253,7 @@ export function createTrainers({ keyboard, onPractice }) {
     anyOct: store.load('earAnyOctave', true),
     stats: store.load('earStats', {}), // avain -> { ok, n }
     q: null, missed: false, locked: false, timer: null,
+    found: new Set(), pos: 0, playId: 0, // sointu: löydetyt sävelluokat; melodia: vuorossa oleva nuotti
     ok: 0, bad: 0, streak: 0,
   };
 
@@ -264,20 +265,47 @@ export function createTrainers({ keyboard, onPractice }) {
 
   function playQuestion() {
     if (!e.q) return;
-    const [a, b] = e.q.notes;
-    audio.play(a, 0.9);
-    if (b !== undefined) setTimeout(() => { if (active && kind === 'ear') audio.play(b, 0.9); }, 750);
+    const id = ++e.playId; // uusi soitto keskeyttää edellisen melodian
+    if (e.q.kind === 'chord') {
+      for (const m of e.q.notes) audio.play(m, 1.4, 70);
+      return;
+    }
+    const gap = e.q.kind === 'melody' ? 600 : 750;
+    e.q.notes.forEach((m, i) => {
+      if (!i) { audio.play(m, 0.9); return; }
+      setTimeout(() => { if (active && kind === 'ear' && e.playId === id) audio.play(m, e.q.kind === 'melody' ? 0.55 : 0.9); }, i * gap);
+    });
   }
 
   function prompt(reveal) {
-    const L = EAR_LEVELS[e.level];
     const box = $('ePrompt');
     box.innerHTML = '';
     if (!e.q) return;
     const main = document.createElement('div');
-    if (L.kind === 'note') main.textContent = reveal ? name(e.q.target) + octave(e.q.target) : '?';
-    else main.textContent = reveal ? describe(e.q) : `${name(e.q.notes[0])}${octave(e.q.notes[0])} → ?`;
+    const first = `${name(e.q.notes[0])}${octave(e.q.notes[0])}`;
+    if (e.q.kind === 'note') main.textContent = reveal ? name(e.q.target) + octave(e.q.target) : '?';
+    else if (e.q.kind === 'chord') main.textContent = reveal ? describe(e.q) : `${name(e.q.target)} + ?`;
+    else if (e.q.kind === 'melody') {
+      // Soitetut nuotit näkyvät nimillä, loput kysymysmerkkeinä
+      main.textContent = e.q.notes.map((m, i) => (reveal || i < e.pos ? name(m) : i === 0 ? first : '?')).join(' · ');
+    } else main.textContent = reveal ? describe(e.q) : `${first} → ?`;
     box.append(main);
+  }
+
+  /** Laatunapit sointutasoille. */
+  function buildChoices() {
+    const box = $('eChoices');
+    const L = EAR_LEVELS[e.level];
+    box.innerHTML = '';
+    box.classList.toggle('show', L.kind === 'chord');
+    if (L.kind !== 'chord') return;
+    for (const qual of L.qualities) {
+      const b = document.createElement('button');
+      b.textContent = qual[0].toUpperCase() + qual.slice(1);
+      b.dataset.q = qual;
+      b.addEventListener('click', () => onChoice(qual));
+      box.appendChild(b);
+    }
   }
 
   function nextQuestion() {
@@ -285,7 +313,9 @@ export function createTrainers({ keyboard, onPractice }) {
     e.q = makeQuestion(EAR_LEVELS[e.level], Math.random, e.q);
     e.missed = false;
     e.locked = false;
-    keyboard.setMarks(new Set(e.q.notes.length > 1 ? [e.q.notes[0]] : []));
+    e.found = new Set();
+    e.pos = 0;
+    keyboard.setMarks(new Set(e.q.kind === 'note' ? [] : [e.q.notes[0]]));
     prompt(false);
     eFeedback('', '');
     playQuestion();
@@ -319,22 +349,55 @@ export function createTrainers({ keyboard, onPractice }) {
     }
   }
 
+  function solved(replay) {
+    e.locked = true;
+    if (!e.missed) { e.ok++; e.streak++; record(true); }
+    updateEarPanel();
+    prompt(true);
+    eFeedback(e.missed ? 'Nyt oikein.' : 'Oikein!', 'ok');
+    if (replay) { keyboard.setMarks(new Set(e.q.notes)); playQuestion(); }
+    e.timer = setTimeout(nextQuestion, replay ? 1800 : 1100);
+  }
+
+  function missed(text) {
+    if (!e.missed) { e.missed = true; e.bad++; e.streak = 0; record(false); updateEarPanel(); }
+    eFeedback(text, 'bad');
+  }
+
+  function onChoice(qual) {
+    if (!active || kind !== 'ear' || !e.q || e.locked || e.q.kind !== 'chord') return;
+    onPractice();
+    if (isChordAnswer(e.q, qual)) solved(true);
+    else missed(`Ei ${qual}. Kuuntele uudelleen.`);
+  }
+
   function onEarNote(m) {
     if (!active || kind !== 'ear' || !e.q || e.locked) return;
     onPractice();
+    if (e.q.kind === 'chord') {
+      const r = chordStep(e.q, e.found, m);
+      keyboard.flash(m, r === 'wrong' ? 'bad' : 'ok');
+      if (r === 'done') solved(false);
+      else if (r === 'wrong') { e.found = new Set(); missed(`${name(m)} ei kuulu sointuun. Aloita alusta.`); }
+      else eFeedback(`${e.found.size}/${e.q.notes.length} säveltä`, '');
+      return;
+    }
+    if (e.q.kind === 'melody') {
+      const r = melodyStep(e.q, e.pos, m, e.anyOct);
+      keyboard.flash(m, r === 'wrong' ? 'bad' : 'ok');
+      if (r === 'wrong') { missed(`Soitit ${name(m)}${octave(m)}. Kokeile ${e.pos + 1}. nuottia uudelleen.`); return; }
+      e.pos++;
+      if (r === 'done') solved(false);
+      else { prompt(false); eFeedback(`${e.pos}/${e.q.notes.length}`, ''); }
+      return;
+    }
     if (e.q.notes.length > 1 && m === e.q.notes[0] && m !== e.q.target) return; // alkunuotin kokeilu
     if (isCorrect(e.q, m, e.anyOct)) {
       keyboard.flash(m, 'ok');
-      e.locked = true;
-      if (!e.missed) { e.ok++; e.streak++; record(true); }
-      updateEarPanel();
-      prompt(true);
-      eFeedback(e.missed ? 'Nyt oikein.' : 'Oikein!', 'ok');
-      e.timer = setTimeout(nextQuestion, 1100);
+      solved(false);
     } else {
       keyboard.flash(m, 'bad');
-      if (!e.missed) { e.missed = true; e.bad++; e.streak = 0; record(false); updateEarPanel(); }
-      eFeedback(`Soitit ${name(m)}${octave(m)}. Kuuntele uudelleen ja kokeile.`, 'bad');
+      missed(`Soitit ${name(m)}${octave(m)}. Kuuntele uudelleen ja kokeile.`);
     }
   }
 
@@ -348,16 +411,18 @@ export function createTrainers({ keyboard, onPractice }) {
       const sm = document.createElement('small');
       sm.textContent = L.sub;
       b.appendChild(sm);
-      b.addEventListener('click', () => { e.level = i; store.save('earLevel', i); buildEarLevels(); earHelp(); if (active && kind === 'ear') nextQuestion(); });
+      b.addEventListener('click', () => { e.level = i; store.save('earLevel', i); buildEarLevels(); earHelp(); buildChoices(); if (active && kind === 'ear') nextQuestion(); });
       box.appendChild(b);
     });
   }
 
-  function earHelp() {
-    $('eHelp').textContent = EAR_LEVELS[e.level].kind === 'note'
-      ? 'Sivu soittaa nuotin. Etsi se koskettimistolta korvakuulolta. Soita uudelleen -napista kuulet sen taas.'
-      : 'Sivu soittaa kaksi nuottia peräkkäin. Ensimmäinen on merkitty; soita toinen.';
-  }
+  const HELP = {
+    note: 'Sivu soittaa nuotin. Etsi se koskettimistolta korvakuulolta. Soita uudelleen -napista kuulet sen taas.',
+    interval: 'Sivu soittaa kaksi nuottia peräkkäin. Ensimmäinen on merkitty; soita toinen.',
+    chord: 'Sivu soittaa soinnun, jonka pohjasävel on merkitty. Valitse laatu napista tai soita soinnun sävelet (oktaavilla ja järjestyksellä ei väliä).',
+    melody: 'Sivu soittaa lyhyen melodian C-duurista. Ensimmäinen nuotti on merkitty; soita koko melodia perässä alusta alkaen.',
+  };
+  function earHelp() { $('eHelp').textContent = HELP[EAR_LEVELS[e.level].kind]; }
 
   $('eReplay').addEventListener('click', playQuestion);
   $('eSkip').addEventListener('click', () => {
@@ -368,7 +433,7 @@ export function createTrainers({ keyboard, onPractice }) {
     prompt(true);
     eFeedback('Kuuntele vielä kerran.', '');
     playQuestion();
-    e.timer = setTimeout(nextQuestion, 2200);
+    e.timer = setTimeout(nextQuestion, Math.max(2200, e.q.notes.length * 600 + 1200));
   });
   const anyEl = $('eAnyOct');
   anyEl.checked = e.anyOct;
@@ -404,6 +469,7 @@ export function createTrainers({ keyboard, onPractice }) {
   drawPattern();
   buildEarLevels();
   earHelp();
+  buildChoices();
   updateEarPanel();
   setKind(kind);
 
