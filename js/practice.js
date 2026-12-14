@@ -582,8 +582,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     });
   }
 
-  function open(id) {
-    const song = songs.loadSong(id);
+  async function open(id) {
+    const song = await songs.loadSong(id);
     S.song = song;
     S.active = true;
     $('sTitle').textContent = song.title;
