@@ -10,7 +10,7 @@ import * as audio from './audio.js';
 import * as store from './storage.js';
 import * as songs from './songs.js';
 import { colors } from './theme.js';
-import { layoutStaff, beatToSec, keyName } from './notation.js';
+import { layoutStaff, beatToSec, keyName, chordLabels, fitLabels } from './notation.js';
 import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 import * as trouble from './trouble.js';
 import * as dyn from './dynamics.js';
@@ -49,6 +49,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     count: -1,
     rhythm: store.load('songRhythm', true),
     fingers: store.load('songFingers', true),
+    chordSyms: store.load('songChordSyms', true),
+    chordLabels: [],
     editing: false,
     editList: [],
     editIdx: 0,
@@ -97,6 +99,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       for (const e of ev) { e.t = beatToSec(song.tmap, e.b); e.tEnd = beatToSec(song.tmap, e.b + e.len); }
       S.events[staff] = ev;
     }
+    // sointumerkit: kappaleen omat tai nuoteista tunnistetut
+    S.chordLabels = chordLabels(song).map((c) => ({ ...c, t: beatToSec(song.tmap, c.b) }));
   }
 
   function barCount() { return Math.max(1, S.song.bars.filter((b) => b < S.song.duration - 0.01).length); }
@@ -551,6 +555,26 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       c.globalAlpha = 1;
     }
 
+    // sointumerkit ylimmän viivaston yläpuolelle (tahtinumeroiden riville, niiden jälkeen)
+    const chordRow = S.chordSyms && S.chordLabels.length > 0;
+    if (chordRow) {
+      const barNo = new Map(S.song.bars.map((b, i) => [Math.round(b * 1000), i + 1]));
+      const items = [];
+      for (const ch of S.chordLabels) {
+        let x = xOf(ch.t);
+        if (x > W) break;
+        // tahdin alussa tahtinumeron perään
+        const no = barNo.get(Math.round(ch.t * 1000));
+        if (no) { c.font = `${10 * k}px -apple-system, sans-serif`; x += 3 + c.measureText(String(no)).width + 4 * k; }
+        c.font = `700 ${11 * k}px -apple-system, sans-serif`;
+        const w = c.measureText(ch.symbol).width;
+        if (x < clefW) continue;
+        items.push({ x, w, symbol: ch.symbol });
+      }
+      c.fillStyle = COL.ink;
+      for (const i of fitLabels(items, 4 * k)) c.fillText(items[i].symbol, items[i].x, Y(32));
+    }
+
     // dynamiikkamerkinnät viivastojen väliin
     if (S.dynOn && S.dynMarks.length) {
       c.fillStyle = COL.ink;
@@ -597,7 +621,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
         while (e2 < ev.length && ev[e2].t <= t1 + 1) e2++;
         // palkkiryhmän alku voi olla ruudun ulkopuolella: aloita ryhmän ensimmäisestä
         while (a > 0 && ev[a].beam && ev[a - 1].beam === ev[a].beam) a--;
-        drawEvents(c, ev.slice(a, e2), { Y, BOT, k, xOf, staff, ink: COL.ink, restColor: COL.ink, colorOf, names: S.names, fingers: S.fingers, xMin: clefW, xMax: W });
+        drawEvents(c, ev.slice(a, e2), { Y, BOT, k, xOf, staff, ink: COL.ink, restColor: COL.ink, colorOf, names: S.names, fingers: S.fingers, fingerTop: chordRow ? Y(44) : -Infinity, xMin: clefW, xMax: W });
       }
     }
     for (let i = lowerBound(t0); !S.rhythm && i < S.notes.length && S.notes[i].t <= t1; i++) {
@@ -630,7 +654,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       if (S.fingers && n.finger) {
         c.font = `700 ${9 * k}px -apple-system, sans-serif`;
         c.textAlign = 'center';
-        c.fillText(String(n.finger), x, n.staff === 'G' ? y - 9 * k : y + 16 * k);
+        c.fillText(String(n.finger), x, n.staff === 'G' ? Math.max(y - 9 * k, chordRow ? Y(44) : -Infinity) : y + 16 * k);
         c.textAlign = 'left';
       }
       if (S.names) {
@@ -778,6 +802,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   toggle('sCountIn', 'songCountIn', 'countIn', () => { if (!S.playing && S.song) reset(); });
   toggle('sRhythm', 'songRhythm', 'rhythm');
   toggle('sFingers', 'songFingers', 'fingers');
+  toggle('sChordSyms', 'songChordSyms', 'chordSyms');
   toggle('sDynamics', 'songDynamics', 'dynOn', () => showDyn('', ''));
   $('sEditFingers').addEventListener('click', () => startEditing(!S.editing));
   $('sFingerBar').querySelectorAll('button[data-f]').forEach((b) => b.addEventListener('click', () => setFinger(+b.dataset.f)));

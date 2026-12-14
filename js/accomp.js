@@ -134,5 +134,6 @@ export function accompSong(idOrSpec) {
     sf: guessSf(a.chords),
     bpm: a.bpm,
     timeSig: '4/4',
+    chords: a.chords.map((sym, bar) => ({ b: bar * 4, symbol: parseChordSymbol(sym).symbol })),
   });
 }

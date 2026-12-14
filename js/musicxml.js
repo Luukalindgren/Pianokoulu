@@ -2,6 +2,7 @@
 // Tuottaa saman kappaleolion kuin midifile.js:n midiToSong, joten muu sovellus ei erota tiedostotyyppejä.
 // Riippumaton DOM:sta, jotta logiikkaa voi testata Nodella.
 import { finishSong } from './midifile.js';
+import { ROOT_NAMES } from './chords.js';
 
 // ---------- Kevyt XML-jäsennin ----------
 
@@ -52,6 +53,41 @@ const num = (el, name, def) => { const v = parseFloat(txt(el, name)); return Num
 const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const UNIT = { whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125 };
 
+// <harmony>-elementin <kind> → sointumerkin pääte (näyttöä varten, suomalaiset pohjasävelet)
+const KIND_SUFFIX = {
+  major: '', minor: 'm', augmented: 'aug', diminished: 'dim', dominant: '7', 'major-seventh': 'maj7',
+  'minor-seventh': 'm7', 'diminished-seventh': 'dim7', 'augmented-seventh': 'aug7', 'half-diminished': 'm7♭5',
+  'major-minor': 'm(maj7)', 'major-sixth': '6', 'minor-sixth': 'm6', 'dominant-ninth': '9', 'major-ninth': 'maj9',
+  'minor-ninth': 'm9', 'dominant-11th': '11', 'major-11th': 'maj11', 'minor-11th': 'm11', 'dominant-13th': '13',
+  'major-13th': 'maj13', 'minor-13th': 'm13', 'suspended-second': 'sus2', 'suspended-fourth': 'sus4', power: '5',
+  pedal: '', Neapolitan: '', Italian: '', French: '', German: '', Tristan: '',
+};
+
+/**
+ * Sointumerkki MusicXML:n <harmony>-elementistä, esim. "Am", "G7", "C/E", "Es".
+ * transpose = soittimen transponointi puolisävelaskelina. Palauttaa null, jos sointua ei ole (N.C.).
+ */
+export function harmonySymbol(h, transpose = 0) {
+  const root = child(h, 'root');
+  if (!root) return null;
+  const step = STEP[txt(root, 'root-step').toUpperCase()];
+  if (step === undefined) return null;
+  const kindEl = child(h, 'kind');
+  const kind = kindEl ? kindEl.text.trim() : 'major';
+  if (kind === 'none') return null;
+  const pcOf = (s, alter) => (((s + Math.round(alter) + transpose) % 12) + 12) % 12;
+  const r = pcOf(step, num(root, 'root-alter', 0));
+  const suffix = kind in KIND_SUFFIX ? KIND_SUFFIX[kind] : (kindEl && kindEl.attrs.text) || '';
+  let sym = ROOT_NAMES[r] + suffix;
+  const bass = child(h, 'bass');
+  const bs = bass && STEP[txt(bass, 'bass-step').toUpperCase()];
+  if (bs !== undefined && bs !== null) {
+    const b = pcOf(bs, num(bass, 'bass-alter', 0));
+    if (b !== r) sym += '/' + ROOT_NAMES[b];
+  }
+  return sym;
+}
+
 /** Tunnistaako teksti MusicXML:ksi. */
 export function isMusicXml(text) {
   return /<score-(partwise|timewise)[\s>]/.test(text.slice(0, 5000));
@@ -78,6 +114,7 @@ export function musicXmlToSong(text, fallbackTitle = '') {
   const tempos = []; // { q: aloitus neljäsosina, bpm: neljäsosaa minuutissa }
   const outParts = new Map(); // avain osa:viivasto
   const raw = []; // nuotit neljäsosina: { m, q, len, v, key, f }
+  const harmonies = new Map(); // sointumerkit: aloitus neljäsosina -> merkki (ensimmäinen osa voittaa)
   let measureStarts = null, timeSigs = null, keySig = null, endQ = 0;
 
   kids(score, 'part').forEach((part, pi) => {
@@ -116,6 +153,10 @@ export function musicXmlToSong(text, fallbackTitle = '') {
           if (bpm > 0) tempos.push({ q: pos + offset, bpm });
           const dyn = snd && parseFloat(snd.attrs.dynamics);
           if (dyn > 0) velocity = Math.max(1, Math.min(127, Math.round(dyn * 0.9)));
+        } else if (el.name === 'harmony') {
+          const sym = harmonySymbol(el, transpose);
+          const q = Math.round((pos + num(el, 'offset', 0) / divisions) * 1e4) / 1e4;
+          if (sym && !harmonies.has(q)) harmonies.set(q, sym);
         } else if (el.name === 'note') {
           const isChord = !!child(el, 'chord');
           const grace = !!child(el, 'grace') || !!child(el, 'cue');
@@ -212,6 +253,7 @@ export function musicXmlToSong(text, fallbackTitle = '') {
     timeSig: `${sig.num}/${sig.den}`,
   });
   if (keySig !== null && Number.isFinite(keySig)) song.keySig = keySig;
+  if (harmonies.size) song.chords = [...harmonies].sort((a, b) => a[0] - b[0]).map(([b, symbol]) => ({ b, symbol }));
   return song;
 }
 

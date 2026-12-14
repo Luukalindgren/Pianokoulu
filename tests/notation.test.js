@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { estimateKey, spell, finnishName, keyName, keyAccidentals, pickValue, restsFor, layoutStaff, beatToSec, scalePcs } from '../js/notation.js';
+import { estimateKey, spell, finnishName, keyName, keyAccidentals, pickValue, restsFor, layoutStaff, beatToSec, scalePcs, detectChords, chordLabels, fitLabels } from '../js/notation.js';
 
 const n = (m, b, bd) => ({ m, b, bd, ref: { m } });
 
@@ -97,4 +97,26 @@ test('iskut sekunneiksi tempomuutoksen yli', () => {
   const tmap = [{ b: 0, t: 0, spb: 0.5 }, { b: 4, t: 2, spb: 1 }];
   assert.equal(beatToSec(tmap, 2), 1);
   assert.equal(beatToSec(tmap, 6), 4);
+});
+
+test('sointumerkit: tunnistus tahdeittain ja puolikkaittain', () => {
+  const notes = [
+    ...[48, 52, 55].map((m) => n(m, 0, 4)), // C
+    ...[57, 60, 64].map((m) => n(m, 4, 2)), ...[55, 59, 62].map((m) => n(m, 6, 2)), // Am | G
+    ...[60, 62, 64, 65].map((m, i) => n(m, 8 + i, 1)), // melodia, ei sointu
+  ];
+  assert.deepEqual(detectChords(notes, [0, 4, 8, 12]), [
+    { b: 0, symbol: 'C' }, { b: 4, symbol: 'Am' }, { b: 6, symbol: 'G' },
+  ]);
+});
+
+test('sointumerkit: kappaleen omat ensin, toistot pois', () => {
+  const song = { notes: [n(60, 0, 4), n(64, 0, 4), n(67, 0, 4)], barsB: [0, 4, 8, 12], chords: [{ b: 4, symbol: 'G' }, { b: 0, symbol: 'C' }, { b: 8, symbol: 'G' }] };
+  assert.deepEqual(chordLabels(song), [{ b: 0, symbol: 'C' }, { b: 4, symbol: 'G' }]);
+  assert.deepEqual(chordLabels({ ...song, chords: undefined }), [{ b: 0, symbol: 'C' }]);
+  assert.deepEqual(chordLabels({ ...song, chords: [] }, { detect: false }), []);
+});
+
+test('sointumerkit: päällekkäiset tekstit jätetään pois', () => {
+  assert.deepEqual(fitLabels([{ x: 0, w: 20 }, { x: 22, w: 10 }, { x: 30, w: 10 }, { x: 60, w: 5 }], 4), [0, 2, 3]);
 });
