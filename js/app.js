@@ -116,7 +116,7 @@ function renderLibrary() {
       del.title = 'Poista';
       del.textContent = 'Poista';
       del.addEventListener('click', () => {
-        if (confirm(`Poistetaanko "${s.title}"?`)) { songs.deleteSong(s.id); renderLibrary(); }
+        if (confirm(`Poistetaanko "${s.title}"?`)) songs.deleteSong(s.id).then(renderLibrary);
       });
       card.append(ren, del);
     }
@@ -124,11 +124,11 @@ function renderLibrary() {
   }
 }
 
-function openSong(id) {
+async function openSong(id) {
   try {
     practiceOpenId = id;
     showPractice();
-    practice.open(id);
+    await practice.open(id);
     store.save('lastSong', id);
   } catch (e) {
     practiceOpenId = null;
@@ -222,12 +222,13 @@ function renderProgress() {
   }
 }
 
-$('pExport').addEventListener('click', () => {
+$('pExport').addEventListener('click', async () => {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (k.startsWith('pianokoulu.')) data[k] = localStorage.getItem(k);
   }
+  data.files = await songs.exportFiles();
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -240,6 +241,7 @@ $('pImport').addEventListener('change', async (e) => {
   try {
     const data = JSON.parse(await f.text());
     for (const k in data) if (k.startsWith('pianokoulu.')) localStorage.setItem(k, data[k]);
+    if (data.files) await songs.importBackupFiles(data.files);
     location.reload();
   } catch (err) { alert('Varmuuskopion lukeminen epäonnistui.'); }
 });
@@ -259,6 +261,7 @@ const themeEl = $('themeSel');
 themeEl.value = getTheme();
 themeEl.addEventListener('change', () => setTheme(themeEl.value));
 
+songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
 initMidi();
 updateToday();
 setInterval(updateToday, 30000);

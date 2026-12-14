@@ -78,6 +78,18 @@ try {
     assert.match(info, /oikein 1/);
   });
 
+  await step('kappaleet: tuotu kappale säilyy uudelleenlatauksen yli', async () => {
+    await page.reload({ waitUntil: 'networkidle0' });
+    await page.click('nav.tabs button[data-view=songs]');
+    if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
+    await sleep(300);
+    const titles = await page.$$eval('.songmain b', (e) => e.map((x) => x.textContent));
+    assert.ok(titles.includes('testikappale'), 'tuotu kappale puuttuu');
+    await page.click('.songmain');
+    await sleep(300);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'testikappale');
+  });
+
   await step('kappaleet: näkymät ja tilat', async () => {
     await page.click('#sView button[data-v=fall]');
     await sleep(200);
