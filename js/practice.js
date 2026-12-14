@@ -17,6 +17,7 @@ import * as dyn from './dynamics.js';
 import { simplify, VERSIONS } from './simplify.js';
 import { spbAt, beatsOf, leadIn, countBeat } from './countin.js';
 import * as timing from './timing.js';
+import * as play from './songplay.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
@@ -76,34 +77,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   };
 
   // ---------- Kappaleen valmistelu ----------
-  function handOf(n) {
-    const h = S.song.parts[n.part]?.hand || 'R';
-    if (h === 'X') return null;
-    if (h === 'S') return n.m >= 60 ? 'R' : 'L';
-    return h;
-  }
-
   function prepare() {
-    const want = S.hands === 'B' ? ['R', 'L'] : [S.hands];
-    S.notes = [];
-    S.maxD = 0.5;
-    for (const n of S.song.notes) {
-      const hand = handOf(n);
-      if (!hand) continue;
-      let staff = hand === 'R' ? 'G' : 'F';
-      if (hand === 'R' && n.m < 53) staff = 'F';
-      if (hand === 'L' && n.m > 67) staff = 'G';
-      S.notes.push({ ...n, hand, staff, active: S.mode !== 'listen' && want.includes(hand), st: 0 });
-      S.maxD = Math.max(S.maxD, n.d);
-    }
-    // Askeleet odotustilaan: yhtä aikaa alkavat aktiiviset nuotit yhdeksi soinnuksi
-    S.steps = [];
-    let cur = null;
-    for (const n of S.notes) {
-      if (!n.active) continue;
-      if (cur && n.t - cur.t < 0.045) cur.notes.push(n);
-      else { cur = { t: n.t, notes: [n] }; S.steps.push(cur); }
-    }
+    Object.assign(S, play.prepareNotes(S.song, S.hands, S.mode));
     layoutNotation();
     const forDyn = S.notes.some((n) => n.active) ? S.notes.filter((n) => n.active) : S.notes;
     S.dynMarks = dyn.markings(forDyn.map((n) => ({ v: n.v, bar: barOf(n.t) })));
@@ -135,25 +110,17 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     return S.song.bars[S.loopB] ?? S.song.duration;
   }
 
-  function lowerBound(t) {
-    let lo = 0, hi = S.notes.length;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (S.notes[mid].t < t) lo = mid + 1; else hi = mid; }
-    return lo;
-  }
+  const lowerBound = (t) => play.lowerBound(S.notes, t);
 
   /** Siirry alkuun (tai silmukan alkuun) ja nollaa tulokset. */
   function reset(keepPlaying = false) {
     if (S.editing) startEditing(false);
     const a = loopStart(), b = loopEnd();
-    for (const n of S.notes) if (n.t >= a - 0.001 && n.t < b) n.st = 0;
+    play.resetRange(S, a, b);
     // Tempotilassa yhden tahdin esisyke (jos päällä)
     S.time = a - (useCountIn() ? leadIn(countSpb(), beatsPerBar()) : S.mode === 'wait' ? 0.6 : 1.0);
     S.count = -1;
     S.ptr = lowerBound(S.time);
-    S.judge = lowerBound(a - 0.001);
-    S.stepIdx = S.steps.findIndex((s) => s.t >= a - 0.001);
-    if (S.stepIdx < 0) S.stepIdx = S.steps.length;
-    S.stats = { hit: 0, miss: 0, wrong: 0 };
     S.dynStats = dyn.newStats();
     S.tmStats = timing.newStats();
     S.holding = new Map();
@@ -204,13 +171,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
 
   function advance(dt) {
     const prev = S.time;
-    let nt = S.time + dt * S.tempo;
     const end = loopEnd();
-    if (S.mode === 'wait') {
-      const step = S.steps[S.stepIdx];
-      if (step && step.t < end && nt > step.t) nt = step.t;
-    }
-    S.time = nt;
+    S.time = play.clampTime(S, S.time + dt * S.tempo, end);
 
     // Esisyke: korostettu ykkönen ja iso numero ruudulla
     const counting = useCountIn() && S.time < loopStart();
@@ -248,21 +210,15 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     }
 
     // Tempotila: ohitetut nuotit
-    if (S.mode === 'tempo') {
-      const w = win();
-      while (S.judge < S.notes.length && S.notes[S.judge].t < S.time - w) {
-        const n = S.notes[S.judge++];
-        if (n.active && n.st === 0 && n.t < end) { n.st = 2; S.stats.miss++; markError(n.t); }
-      }
-    }
+    for (const n of play.sweepMisses(S, end)) markError(n.t);
 
-    const stepsDone = S.mode !== 'wait' || !S.steps[S.stepIdx] || S.steps[S.stepIdx].t >= end;
-    if (S.time >= end + 0.3 && stepsDone) {
+    if (play.roundDone(S, end)) {
       if (S.loop) {
         const acc = finish(true);
         // Automaattinen tempon nosto: hyvin mennyt kierros nostaa tempoa 5 %
-        if (S.autoTempo && S.mode === 'tempo' && acc >= 90 && S.tempo < 1.5) {
-          tempoEl.value = Math.min(150, Math.round(S.tempo * 100) + 5);
+        const up = S.autoTempo ? play.autoTempo(acc, S.tempo, S.mode) : null;
+        if (up) {
+          tempoEl.value = up;
           tempoEl.dispatchEvent(new Event('input'));
           flashMsg(`${acc} %, tempo nousi: ${tempoEl.value} %`);
         } else if (S.mode !== 'listen') flashMsg(`Kierros: ${acc} %`);
@@ -272,8 +228,6 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     }
     updateInfo();
   }
-
-  const win = () => Math.max(0.12, 0.22 * S.tempo);
 
   function updateMarks() {
     if (!S.active) return;
@@ -305,32 +259,13 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const m = ev.note;
     if (S.mode === 'wait') {
       if (!S.playing) { S.playing = true; S.last = 0; updatePlayBtn(); }
-      const step = S.steps[S.stepIdx];
-      if (!step) return;
-      const hits = step.notes.filter((n) => n.m === m && n.st === 0);
-      if (hits.length) {
-        hits.forEach((n) => { n.st = 1; });
-        checkDynamics(hits[0], ev);
-        S.stats.hit += hits.length;
-        keyboard.flash(m, 'ok', 300);
-        if (step.notes.every((n) => n.st === 1)) S.stepIdx++;
-      } else if (!step.notes.some((n) => n.m === m)) {
-        S.stats.wrong++;
-        markError(step.t);
-        keyboard.flash(m, 'bad');
-      }
+      const r = play.pressWait(S, m);
+      if (r.kind === 'hit') { checkDynamics(r.notes[0], ev); keyboard.flash(m, 'ok', 300); }
+      else if (r.kind === 'wrong') { markError(r.t); keyboard.flash(m, 'bad'); }
     } else if (S.playing) {
-      const w = win();
-      let best = null;
-      for (let i = Math.max(0, S.judge - 20); i < S.notes.length && S.notes[i].t <= S.time + w; i++) {
-        const n = S.notes[i];
-        if (n.active && n.st === 0 && n.m === m && Math.abs(n.t - S.time) <= w) { best = n; break; }
-      }
-      if (best) {
-        best.st = 1; S.stats.hit++; checkDynamics(best, ev); keyboard.flash(m, 'ok', 300);
-        recordTiming(best);
-      }
-      else { S.stats.wrong++; markError(S.time); keyboard.flash(m, 'bad'); }
+      const r = play.pressTempo(S, m);
+      if (r.kind === 'hit') { checkDynamics(r.note, ev); keyboard.flash(m, 'ok', 300); recordTiming(r.note); }
+      else { markError(r.t); keyboard.flash(m, 'bad'); }
     }
     updateInfo();
   });
@@ -360,11 +295,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   }
 
   // ---------- Tulokset ----------
-  function accuracy() {
-    const { hit, miss, wrong } = S.stats;
-    const total = S.mode === 'tempo' ? hit + miss + wrong * 0.5 : hit + wrong;
-    return total ? Math.round((hit / total) * 100) : 0;
-  }
+  const accuracy = () => play.accuracy(S.stats, S.mode);
 
   function finish(looping) {
     saveTrouble();
