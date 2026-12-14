@@ -21,6 +21,11 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - Oikea, vasen tai molemmat kädet, toinen käsi voi soida taustalla. Tahtivälin toisto (silmukka), metronomi.
 - Raidat voi jakaa käsille itse, jos automaattinen jako menee väärin.
 
+**Rytmi & korva**:
+
+- **Rytmi**: valitse rytmikuvio ja tempo, kuuntele kuvio ja taputa se metronomia vastaan (mikä tahansa kosketin, välilyönti tai ruudun taputusalue). Jokaisesta iskusta näkyy, montako millisekuntia olit edellä tai jäljessä, ja lopuksi pisteet ja keskimääräinen heitto. Viiveen korjaus esim. Bluetooth-kuulokkeille.
+- **Korvakuulo**: sivu soittaa nuotin tai kaksi nuottia peräkkäin (intervalli), ja soitat sen pianolla. Kuusi tasoa viidestä nuotista kaikkiin intervalleihin, heikoimmat nuotit ja välit tilastoituvat.
+
 **Edistyminen**: harjoitusminuutit 14 päivältä, päiväputki, tasojen ennätykset ja viimeksi soitetut kappaleet. Varmuuskopio JSON-tiedostona.
 
 ## Käyttö MIDIWeb Browserissa
@@ -70,6 +75,9 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `css/style.css` | Tyylit |
 | `js/app.js` | Välilehdet, harjoitusaika, edistymisnäkymä |
 | `js/drill.js` | Nuotinlukutreeni |
+| `js/trainers.js` | Rytmi- ja korvakuulotreenin näkymä |
+| `js/rhythm.js` | Rytmikuviot ja iskujen ajoituksen vertailu |
+| `js/ear.js` | Korvakuulotreenin tasot ja kysymykset |
 | `js/practice.js` | Kappaleharjoittelu ja sen piirto |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
 | `js/midifile.js` | MIDI-tiedostojen lukija |

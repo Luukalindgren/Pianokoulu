@@ -19,6 +19,7 @@
   <nav class="tabs">
     <button data-view="drill">Nuotinluku</button>
     <button data-view="songs">Kappaleet</button>
+    <button data-view="train">Rytmi &amp; korva</button>
     <button data-view="progress">Edistyminen</button>
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
@@ -163,6 +164,71 @@
         </details>
       </div>
     </div>
+  </section>
+
+  <!-- ============ RYTMI JA KORVAKUULO ============ -->
+  <section class="view grid2" id="view-train">
+    <div class="col">
+      <div class="card">
+        <div class="seg modes" id="tKind">
+          <button data-kind="rhythm">Rytmi</button>
+          <button data-kind="ear">Korvakuulo</button>
+        </div>
+
+        <div id="rBox">
+          <div class="help">Kuuntele kuvio, paina Aloita ja taputa rytmi metronomin tahdissa: mikä tahansa piano­kosketin, välilyönti tai alla oleva taputusalue. Ensin tulee yksi tahti esilaskua.</div>
+          <svg id="rStaff" class="rstaff" viewBox="0 0 400 96" role="img" aria-label="Rytmikuvio"></svg>
+          <div class="feedback" id="rFeedback">&nbsp;</div>
+          <div class="rbtns">
+            <button id="rListen">Kuuntele</button>
+            <button class="primary" id="rStart">Aloita</button>
+          </div>
+          <button class="tappad" id="rPad">Taputa</button>
+          <div class="summary rsum" id="rSummary"></div>
+        </div>
+
+        <div id="eBox">
+          <div class="help" id="eHelp"></div>
+          <div class="eprompt" id="ePrompt"></div>
+          <div class="feedback" id="eFeedback">&nbsp;</div>
+          <div class="rbtns">
+            <button id="eReplay">Soita uudelleen</button>
+            <button id="eSkip">Näytä vastaus</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card panel" id="rSide">
+        <h2>Rytmikuvio</h2>
+        <div class="levels" id="rPatterns"></div>
+        <div class="optgroup">
+          <span class="lab">Tempo <b id="rBpmVal">80</b> lyöntiä/min</span>
+          <input type="range" id="rBpm" min="40" max="160" step="5" value="80">
+        </div>
+        <div class="optgroup">
+          <span class="lab">Viiveen korjaus <b id="rLatVal">0 ms</b></span>
+          <input type="range" id="rLat" min="-100" max="250" step="5" value="0">
+          <div class="note">Jos tulos on aina selvästi jäljessä (esim. Bluetooth-kuulokkeilla), siirrä korjausta saman verran oikealle.</div>
+        </div>
+      </div>
+      <div class="card panel" id="eSide">
+        <h2>Taso</h2>
+        <div class="levels" id="eLevels"></div>
+        <label class="row">Oktaavilla ei väliä (nuotit)
+          <span class="switch"><input type="checkbox" id="eAnyOct"><span></span></span></label>
+      </div>
+      <div class="card panel" id="eStatsCard">
+        <h2>Tämä kerta</h2>
+        <div class="stats">
+          <div class="stat"><b id="eOk">0</b><span>oikein</span></div>
+          <div class="stat"><b id="eBad">0</b><span>virheitä</span></div>
+          <div class="stat"><b id="eStreak">0</b><span>putki</span></div>
+        </div>
+        <ul class="slow" id="eWeak"></ul>
+      </div>
+    </aside>
   </section>
 
   <!-- ============ EDISTYMINEN ============ -->
