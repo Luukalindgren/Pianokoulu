@@ -1,6 +1,7 @@
-// Kappalekirjasto: valmiit harjoituskappaleet ja omat tuodut MIDI-tiedostot.
+// Kappalekirjasto: valmiit harjoituskappaleet ja omat tuodut MIDI- ja MusicXML-tiedostot.
 import { parseNoteName } from './music.js';
 import { parseMidi, midiToSong, finishSong } from './midifile.js';
+import { readMusicXml, musicXmlToSong } from './musicxml.js';
 import * as store from './storage.js';
 import * as db from './db.js';
 
@@ -92,7 +93,7 @@ function fromB64(b64) {
 }
 
 export function listSongs() {
-  const own = store.load('songs', []).map((s) => ({ id: s.id, title: s.title, sub: 'Oma MIDI-tiedosto', own: true }));
+  const own = store.load('songs', []).map((s) => ({ id: s.id, title: s.title, sub: s.kind === 'xml' ? 'Oma MusicXML-tiedosto' : 'Oma MIDI-tiedosto', own: true }));
   return [...own, ...BUILTIN.map((b) => ({ id: b.id, title: b.title, sub: b.sub, own: false }))];
 }
 
@@ -121,23 +122,35 @@ export async function loadSong(id) {
   if (!rec) throw new Error('Kappaletta ei löytynyt.');
   const buf = rec.data ? fromB64(rec.data) : await db.get(id);
   if (!buf) throw new Error('Kappaleen tiedosto puuttuu tästä selaimesta.');
-  const song = midiToSong(parseMidi(buf), rec.title);
+  const song = await parseFile(buf, rec.title);
   song.id = id;
+  song.title = rec.title; // MusicXML:n oma otsikko ei ohita käyttäjän antamaa nimeä
   if (rec.hands) song.parts.forEach((p, i) => { if (rec.hands[i]) p.hand = rec.hands[i]; });
   return song;
 }
 
-/** Tuo MIDI-tiedosto kirjastoon. Palauttaa uuden kappaleen id:n. */
+/** Jäsennä tuotu tiedosto kappaleeksi: MusicXML (myös pakattu .mxl) tai MIDI. Heittää virheen jos tiedosto on rikki. */
+export async function parseFile(buf, title) {
+  const xml = await readMusicXml(buf);
+  const song = xml !== null ? musicXmlToSong(xml, title) : midiToSong(parseMidi(buf), title);
+  song.kind = xml !== null ? 'xml' : 'midi';
+  return song;
+}
+
+/** Tuo MIDI- tai MusicXML-tiedosto kirjastoon. Palauttaa uuden kappaleen id:n. */
 export async function importFile(file) {
   const buf = await file.arrayBuffer();
-  const title = file.name.replace(/\.(mid|midi|kar)$/i, '');
-  const song = midiToSong(parseMidi(buf), title); // heittää virheen jos tiedosto on rikki
+  const fileTitle = file.name.replace(/\.(mid|midi|kar|musicxml|mxl|xml)$/i, '');
+  const song = await parseFile(buf, fileTitle);
+  const title = song.title || fileTitle;
   if (!song.notes.length) throw new Error('Tiedostossa ei ole soitettavia nuotteja.');
   const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   try { await db.put(id, buf); }
   catch (e) { throw new Error('Tallennustila on täynnä. Poista jokin vanha kappale.'); }
   const list = store.load('songs', []);
-  list.unshift({ id, title, added: store.today() });
+  const rec = { id, title, added: store.today() };
+  if (song.kind === 'xml') rec.kind = 'xml';
+  list.unshift(rec);
   if (!store.save('songs', list)) { await db.del(id); throw new Error('Kappalelistan tallennus epäonnistui.'); }
   return id;
 }
@@ -155,7 +168,7 @@ export async function deleteSong(id) {
   try { await db.del(id); } catch (e) { /* ei haittaa */ }
 }
 
-/** Varmuuskopiota varten: omat MIDI-tiedostot base64:nä. */
+/** Varmuuskopiota varten: omat MIDI- ja MusicXML-tiedostot base64:nä. */
 export async function exportFiles() {
   const out = {};
   for (const rec of store.load('songs', [])) {
