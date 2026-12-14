@@ -212,3 +212,25 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
   .titlebox { order: -1; flex-basis: 100%; }
   #sBack { margin-right: auto; }
 }
+
+/* ---------- Päivän ohjelma ---------- */
+.plsteps { display: grid; gap: 8px; margin: 10px 0; }
+.plstep { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--well2); border-radius: 10px; }
+.plstep select, .plstep input { padding: 5px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--btn); color: var(--ink); }
+.plstep input { width: 64px; }
+.plstep .plsong { max-width: 220px; }
+.plnum { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--paper); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.plactions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.pltotal { margin-left: auto; font-weight: 600; }
+.planbar { display: none; position: sticky; top: 0; z-index: 20; max-width: 1076px; margin: 10px auto 0; padding: 8px 12px; border-radius: 12px;
+  background: var(--paper); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.08); align-items: center; gap: 6px 12px; flex-wrap: wrap; overflow: hidden; }
+.planbar.show { display: flex; }
+@media (max-width: 1100px) { .planbar { margin: 10px 12px 0; } }
+.pbfill { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .5s linear; }
+.pbstep { font-size: 14px; }
+.pbclock { font-size: 20px; font-variant-numeric: tabular-nums; min-width: 56px; }
+.planbar.paused .pbclock { color: var(--muted); }
+.planbar.over { background: var(--ok-soft); color: var(--ok-ink); }
+.planbar.over .pbclock { color: var(--ok); }
+.pbmsg { font-size: 14px; font-weight: 600; }
+.pbbtns { margin-left: auto; display: flex; gap: 6px; }
