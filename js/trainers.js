@@ -5,6 +5,8 @@ import { onInput } from './input.js';
 import { name, octave } from './music.js';
 import * as store from './storage.js';
 import { PATTERNS, BEATS_PER_BAR, countLabel, beatMs, expectedTimes, hitWindow, matchTaps, summarize, describeOffset, grade } from './rhythm.js';
+import { PROGRESSIONS, KEYS, PATTERNS as ACC_PATTERNS, transposeAll, accompId } from './accomp.js';
+import { parseProgression, parseChordSymbol, judgeBars } from './chords.js';
 import { MAJOR_NAMES, MINOR_NAMES, exerciseId, exerciseTitle, bestTempos, keyLabel } from './technique.js';
 import { EAR_LEVELS, makeQuestion, isCorrect, describe, statKey, isChordAnswer, chordStep, melodyStep } from './ear.js';
 
@@ -13,7 +15,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const BARS = 4;
 const COLORS = { hyvä: 'var(--ok)', lähellä: '#c98a12', heikko: 'var(--bad)' };
 
-const KINDS = ['rhythm', 'ear', 'tech'];
+const KINDS = ['rhythm', 'ear', 'tech', 'chords'];
 
 /** openExercise(id): avaa tekniikkaharjoituksen kappalenäkymään. */
 export function createTrainers({ keyboard, onPractice, openExercise }) {
@@ -498,12 +500,177 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
   $('tStart').addEventListener('click', () => openExercise(exerciseId(t)));
 
   // =====================================================================
+  // Sointumerkit
+  // =====================================================================
+  const c = {
+    prog: store.load('chordProg', 'pop'), key: store.load('chordKey', 0), custom: store.load('chordCustom', 'C G Am F'),
+    bpm: store.load('chordBpm', 80), play: store.load('chordPlay', false),
+    pattern: store.load('chordPattern', 'block'), hands: store.load('chordHands', 'L'),
+    run: null, // { chords, start, barMs, events, timers, oscs, raf, judged }
+  };
+  if (!ACC_PATTERNS[c.pattern]) c.pattern = 'block';
+
+  /** Nykyinen kierto sointumerkkeinä (oma kierto ilman siirtoa). */
+  function currentChords() {
+    if (c.prog === 'oma') return parseProgression(c.custom).chords;
+    const p = PROGRESSIONS.find((x) => x.id === c.prog) || PROGRESSIONS[0];
+    return transposeAll(p.chords, c.key);
+  }
+
+  function cFeedback(text, cls) {
+    const el = $('cFeedback');
+    el.textContent = text || ' ';
+    el.className = 'feedback' + (cls ? ' ' + cls : '');
+  }
+
+  const pcName = (p) => name(60 + p);
+
+  function drawChart(cur = -1, results = []) {
+    const box = $('cChart');
+    box.innerHTML = '';
+    currentChords().forEach((sym, i) => {
+      const d = document.createElement('div');
+      const r = results[i];
+      d.className = 'cbar' + (i === cur ? ' cur' : '') + (r ? (r.ok ? ' ok' : ' bad') : '');
+      d.append(sym);
+      const sm = document.createElement('small');
+      if (r && !r.ok) sm.textContent = r.played.length ? [r.missing.length ? 'puuttui ' + r.missing.map(pcName).join(' ') : '', r.extra.length ? 'ylim. ' + r.extra.map(pcName).join(' ') : ''].filter(Boolean).join(', ') : 'ei soitettu';
+      else sm.textContent = ' ';
+      d.appendChild(sm);
+      box.appendChild(d);
+    });
+  }
+
+  function chordsRender() {
+    $('cCustomRow').style.display = c.prog === 'oma' ? '' : 'none';
+    $('cKey').disabled = c.prog === 'oma';
+    document.querySelectorAll('#cPattern button').forEach((b) => b.classList.toggle('active', b.dataset.v === c.pattern));
+    document.querySelectorAll('#cHands button').forEach((b) => b.classList.toggle('active', b.dataset.v === c.hands));
+    const chords = currentChords();
+    $('cStart').disabled = $('cOpen').disabled = !chords.length;
+    if (c.prog === 'oma') {
+      const bad = parseProgression(c.custom).bad;
+      cFeedback(bad.length ? `Tuntematon sointumerkki: ${bad.join(', ')}` : chords.length ? '' : 'Kirjoita soinnut välilyönnein erotettuina.', bad.length ? 'bad' : '');
+    }
+    if (!c.run) drawChart();
+  }
+
+  function stopChords() {
+    const run = c.run;
+    if (!run) return;
+    for (const o of run.oscs) { try { o.stop(0); } catch (err) { /* jo loppunut */ } }
+    run.timers.forEach(clearTimeout);
+    cancelAnimationFrame(run.raf);
+    c.run = null;
+    $('cStart').textContent = 'Aloita';
+  }
+
+  function startChords() {
+    stopChords();
+    const chords = currentChords();
+    if (!chords.length) return;
+    $('cSummary').className = 'summary rsum';
+    const clk = audio.clock();
+    const beat = 60 / c.bpm;
+    const barMs = beat * 4000;
+    const oscs = [];
+    const t0 = (clk ? clk.now : 0) + 0.2;
+    if (clk) {
+      for (let i = 0; i < 4 * (chords.length + 1); i++) {
+        const o = audio.click(i % 4 === 0, t0 + i * beat);
+        if (o) oscs.push(o);
+      }
+    }
+    const start = clk ? clk.toPerf(t0 + 4 * beat) : performance.now() + 200 + barMs;
+    const timers = [];
+    if (c.play) {
+      chords.forEach((sym, i) => {
+        const ch = parseChordSymbol(sym);
+        timers.push(setTimeout(() => { for (const p of ch.pcs) audio.play(48 + ((p - ch.root + 12) % 12) + ch.root, beat * 3.6, 55); }, start + i * barMs - performance.now()));
+      });
+    }
+    c.run = { chords, start, barMs, events: [], timers, oscs, judged: 0, results: [] };
+    timers.push(setTimeout(finishChords, start + chords.length * barMs - performance.now() + 250));
+    $('cStart').textContent = 'Lopeta';
+    cFeedback('Esilasku…', '');
+    const anim = () => {
+      const run = c.run;
+      if (!run) return;
+      const rel = performance.now() - run.start;
+      const bar = Math.floor(rel / run.barMs);
+      if (rel < 0) cFeedback(`Esilasku… ${Math.min(4, Math.floor((rel + run.barMs) / (run.barMs / 4)) + 1)}`, '');
+      // Arvioi tahdit sitä mukaa kuin ne päättyvät (pieni viive myöhästelyille)
+      const done = Math.max(0, Math.min(run.chords.length, Math.floor((rel - 150) / run.barMs)));
+      if (done > run.judged) {
+        run.results = judgeBars(run.chords, run.events, run.start, run.barMs).slice(0, done);
+        run.judged = done;
+        const last = run.results[done - 1];
+        cFeedback(last.ok ? `${last.symbol}: oikein` : `${last.symbol}: ${last.played.length ? 'ei aivan' : 'ei soitettu'}`, last.ok ? 'ok' : 'bad');
+      }
+      if (bar !== run.bar) { run.bar = bar; drawChart(bar, run.results); }
+      run.raf = requestAnimationFrame(anim);
+    };
+    c.run.raf = requestAnimationFrame(anim);
+  }
+
+  function finishChords() {
+    const run = c.run;
+    if (!run) return;
+    const results = judgeBars(run.chords, run.events, run.start, run.barMs);
+    stopChords();
+    const ok = results.filter((r) => r.ok).length;
+    drawChart(-1, results);
+    cFeedback('', '');
+    const box = $('cSummary');
+    box.innerHTML = `<b>${ok}/${results.length} tahtia oikein</b>` + (ok === results.length ? '<br>Hienoa! Kokeile nopeampaa tempoa tai säestyskuviota.' : '');
+    box.className = 'summary rsum show' + (ok < results.length / 2 ? ' weak' : '');
+  }
+
+  function onChordNote(m) {
+    if (!active || kind !== 'chords') return;
+    onPractice();
+    keyboard.flash(m, 'ok');
+    if (c.run) c.run.events.push({ t: performance.now(), m });
+  }
+
+  const progEl = $('cProg');
+  for (const p of PROGRESSIONS) progEl.add(new Option(p.title, p.id));
+  progEl.add(new Option('Oma kierto', 'oma'));
+  progEl.value = c.prog;
+  if (progEl.value !== c.prog) { c.prog = 'pop'; progEl.value = 'pop'; }
+  progEl.addEventListener('change', () => { stopChords(); c.prog = progEl.value; store.save('chordProg', c.prog); chordsRender(); });
+  const keyEl = $('cKey');
+  for (const k of KEYS) keyEl.add(new Option(k.name + '-duuri', k.shift));
+  keyEl.value = c.key;
+  keyEl.addEventListener('change', () => { stopChords(); c.key = +keyEl.value; store.save('chordKey', c.key); chordsRender(); });
+  const customEl = $('cCustom');
+  customEl.value = c.custom;
+  customEl.addEventListener('input', () => { stopChords(); c.custom = customEl.value; store.save('chordCustom', c.custom); chordsRender(); });
+  // Tietokoneen näppäimistö soittaa nuotteja: kirjoittaessa ei soiteta
+  customEl.addEventListener('keydown', (ev) => ev.stopPropagation());
+  const cBpmEl = $('cBpm');
+  cBpmEl.value = c.bpm;
+  $('cBpmVal').textContent = c.bpm;
+  cBpmEl.addEventListener('input', () => { stopChords(); c.bpm = +cBpmEl.value; $('cBpmVal').textContent = c.bpm; store.save('chordBpm', c.bpm); });
+  const cPlayEl = $('cPlay');
+  cPlayEl.checked = c.play;
+  cPlayEl.addEventListener('change', () => { c.play = cPlayEl.checked; store.save('chordPlay', c.play); });
+  $('cStart').addEventListener('click', () => (c.run ? finishChords() : startChords()));
+  document.querySelectorAll('#cPattern button').forEach((b) => b.addEventListener('click', () => { c.pattern = b.dataset.v; store.save('chordPattern', c.pattern); chordsRender(); }));
+  document.querySelectorAll('#cHands button').forEach((b) => b.addEventListener('click', () => { c.hands = b.dataset.v; store.save('chordHands', c.hands); chordsRender(); }));
+  $('cOpen').addEventListener('click', () => {
+    const chords = currentChords();
+    if (chords.length) { stopChords(); openExercise(accompId({ pattern: c.pattern, hands: c.hands, bpm: c.bpm, chords })); }
+  });
+
+  // =====================================================================
   // Yhteiset
   // =====================================================================
   onInput((ev) => {
     if (ev.type !== 'on') return;
     if (kind === 'rhythm') tap();
     else if (kind === 'ear') onEarNote(ev.note);
+    else if (kind === 'chords') onChordNote(ev.note);
   });
 
   function setKind(k) {
@@ -515,10 +682,14 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
     show(['rBox', 'rSide'], k === 'rhythm');
     show(['eBox', 'eSide', 'eStatsCard'], k === 'ear');
     show(['tBox', 'tSide'], k === 'tech');
+    show(['cBox', 'cSide'], k === 'chords');
     if (k === 'tech') techRender();
+    if (k === 'chords') chordsRender();
     if (!active) return;
-    $('kbdock').style.display = k === 'ear' ? '' : 'none';
+    $('kbdock').style.display = k === 'ear' || k === 'chords' ? '' : 'none';
     if (k !== 'rhythm') stopRhythm();
+    if (k !== 'chords') stopChords();
+    else keyboard.setRange(36, 84, 55);
     if (k !== 'ear') { clearTimeout(e.timer); keyboard.setMarks(new Set()); }
     else { keyboard.setRange(48, 84, 60); nextQuestion(); }
   }
@@ -534,7 +705,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
 
   return {
     activate() { active = true; setKind(kind); },
-    deactivate() { if (active) keyboard.setMarks(new Set()); active = false; stopRhythm(); clearTimeout(e.timer); },
-    wantsKeyboard: () => kind === 'ear',
+    deactivate() { if (active) keyboard.setMarks(new Set()); active = false; stopRhythm(); stopChords(); clearTimeout(e.timer); },
+    wantsKeyboard: () => kind === 'ear' || kind === 'chords',
   };
 }
