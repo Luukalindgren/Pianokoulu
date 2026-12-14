@@ -72,8 +72,29 @@ try {
   await step('nuotinluku: kaikki tavat ja tasot', async () => {
     for (const m of ['name', 'time', 'play']) { await page.click(`#dModes button[data-mode=${m}]`); await sleep(50); }
     const n = await page.$$eval('#dLevels button', (e) => e.length);
-    assert.equal(n, 6);
+    assert.equal(n, 13);
     for (let i = n; i >= 1; i--) { await page.click(`#dLevels button:nth-child(${i})`); await sleep(50); }
+  });
+
+  await step('nuotinluku: oma taso etumerkeillä ja sävellajilla', async () => {
+    await page.click('#dLevels button:last-child');
+    await sleep(50);
+    assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display !== 'none'), 'oman tason asetukset puuttuvat');
+    await page.click('#dModes button[data-mode=name]');
+    await page.select('#dcAcc', 'both');
+    await page.select('#dcKey', '2');
+    await sleep(50);
+    assert.ok((await page.$$('#dNames button')).length > 7, 'etumerkkinimet puuttuvat');
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('path').length >= 3), 'sävellajin etumerkit puuttuvat');
+    await page.click('#dNames button');
+    await sleep(50);
+    assert.ok((await page.$eval('#dFeedback', (e) => e.textContent.trim())).length > 1, 'palaute puuttuu');
+    await page.select('#dcKey', '0');
+    await page.select('#dcAcc', 'none');
+    await page.click('#dLevels button:nth-child(1)');
+    await page.click('#dModes button[data-mode=play]');
+    await sleep(50);
+    assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display === 'none'));
   });
 
   await step('nuotinluku: soinnut', async () => {
