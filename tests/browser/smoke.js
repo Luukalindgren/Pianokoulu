@@ -364,6 +364,35 @@ try {
     await sleep(100);
   });
 
+  await step('oppimispolku: oppitunnit, suositus ja tehtävän avaus', async () => {
+    await page.click('nav.tabs button[data-view=path]');
+    await sleep(100);
+    const n = await page.$$eval('#paLessons .lesson', (e) => e.length);
+    assert.ok(n >= 5, 'oppitunnit puuttuvat');
+    assert.equal(await page.$$eval('#paLessons .lesson.locked', (e) => e.length), n - 1);
+    assert.match(await page.$eval('#paNext', (e) => e.textContent), /Nuotinluku/);
+    await page.click('#paNext button');
+    await sleep(150);
+    assert.ok(await page.$eval('#view-drill', (e) => e.classList.contains('show')));
+    assert.equal(await page.$eval('#dModes button.active', (e) => e.dataset.mode), 'time');
+    // Rytmitehtävä vie rytmitreeniin oikeaan kuvioon
+    await page.click('nav.tabs button[data-view=path]');
+    await page.click('#paLessons .lesson:first-child .ltasks li:nth-child(2) button');
+    await sleep(150);
+    assert.ok(await page.$eval('#view-train', (e) => e.classList.contains('show')));
+    assert.equal(await page.$eval('#rPatterns button.active', (e) => e.textContent.startsWith('Neljäsosat')), true);
+    // Kappaletehtävä avaa kappaleen; ohitus avaa seuraavan oppitunnin
+    await page.click('nav.tabs button[data-view=path]');
+    await page.click('#paLessons .lesson:first-child .ltasks li:nth-child(3) button');
+    await sleep(400);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'Viiden sormen harjoitus');
+    await page.click('nav.tabs button[data-view=path]');
+    await page.click('#paLessons .lesson:first-child .linkbtn');
+    await sleep(100);
+    assert.equal(await page.$$eval('#paLessons .lesson.locked', (e) => e.length), n - 2);
+    await page.click('#paLessons .lesson:first-child .linkbtn'); // peru ohitus
+  });
+
   await step('edistyminen', async () => {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
