@@ -16,6 +16,7 @@
   <div class="brand">
     <h1>Pianokoulu</h1>
     <span class="today" id="today"></span>
+    <button class="weekgoal" id="weekGoal" title="Viikkotavoite"><span class="wgbar"><i id="wgFill"></i></span><span id="wgText"></span></button>
   </div>
   <nav class="tabs">
     <button data-view="path">Polku</button>
@@ -27,6 +28,8 @@
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
 </header>
+
+<div class="toast" id="badgeToast" role="status"></div>
 
 <div class="planbar" id="planBar">
   <div class="pbfill" id="pbFill"></div>
@@ -382,6 +385,16 @@
 
   <!-- ============ EDISTYMINEN ============ -->
   <section class="view" id="view-progress">
+    <div class="card panel">
+      <h2>Viikkotavoite</h2>
+      <div class="wkdays" id="pWeek"></div>
+      <p class="muted" id="pWeekText"></p>
+      <div class="goalset">Tavoite: <select id="pGoalDays"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select> päivää viikossa, vähintään <select id="pGoalMin"><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option><option value="45">45</option><option value="60">60</option></select> min päivässä</div>
+    </div>
+    <div class="card panel">
+      <h2>Merkit</h2>
+      <div class="badges" id="pBadges"></div>
+    </div>
     <div class="card panel">
       <h2>Harjoittelu, 14 päivää (minuutteina)</h2>
       <div class="days" id="pDays"></div>

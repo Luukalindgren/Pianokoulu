@@ -488,6 +488,31 @@ try {
     await page.click('#paLessons .lesson:first-child .linkbtn'); // peru ohitus
   });
 
+  await step('saavutukset ja viikkotavoite', async () => {
+    await page.evaluate(() => {
+      const key = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('pianokoulu.log', JSON.stringify({ [key(new Date())]: 20 * 60 }));
+      localStorage.removeItem('pianokoulu.badges');
+      localStorage.setItem('pianokoulu.weekGoal', JSON.stringify({ days: 1, min: 15 }));
+      localStorage.setItem('pianokoulu.view', '"drill"');
+    });
+    await page.reload({ waitUntil: 'networkidle0' });
+    await sleep(100);
+    assert.equal(await page.$eval('#wgText', (e) => e.textContent), 'Viikko 1/1');
+    assert.ok(await page.$eval('#badgeToast', (e) => e.classList.contains('show')), 'ilmoitus uusista merkeistä puuttuu');
+    assert.match(await page.$eval('#badgeToast', (e) => e.textContent), /Viikkotavoite/);
+    await page.click('#weekGoal');
+    await sleep(100);
+    assert.ok(await page.$eval('#view-progress', (e) => e.classList.contains('show')));
+    assert.equal(await page.$$eval('#pWeek .wkday', (e) => e.length), 7);
+    assert.equal(await page.$$eval('#pWeek .wkday.met', (e) => e.length), 1);
+    assert.ok(await page.$$eval('#pBadges .badge.earned', (e) => e.length) >= 2);
+    await page.select('#pGoalDays', '3');
+    await sleep(50);
+    assert.equal(await page.$eval('#wgText', (e) => e.textContent), 'Viikko 1/3');
+    assert.match(await page.$eval('#pWeekText', (e) => e.textContent), /Vielä 2 päivää/);
+  });
+
   await step('edistyminen', async () => {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
