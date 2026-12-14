@@ -15,6 +15,7 @@ import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 import * as trouble from './trouble.js';
 import * as dyn from './dynamics.js';
 import { spbAt, beatsOf, leadIn, countBeat } from './countin.js';
+import * as timing from './timing.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
@@ -149,6 +150,9 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     if (S.stepIdx < 0) S.stepIdx = S.steps.length;
     S.stats = { hit: 0, miss: 0, wrong: 0 };
     S.dynStats = dyn.newStats();
+    S.tmStats = timing.newStats();
+    S.holding = new Map();
+    for (const n of S.notes) delete n.tm;
     showDyn('', '');
     S.lastBar = S.song ? barOf(loopStart()) : -1;
     S.playing = keepPlaying;
@@ -288,7 +292,9 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
 
   // ---------- Syöte ----------
   onInput((ev) => {
-    if (!S.active || ev.type !== 'on' || !S.song || S.mode === 'listen') return;
+    if (!S.active || !S.song || S.mode === 'listen') return;
+    if (ev.type === 'off') { releaseNote(ev.note); return; }
+    if (ev.type !== 'on') return;
     if (S.editing) { selectByPitch(ev.note); return; }
     onPractice();
     const m = ev.note;
@@ -315,11 +321,38 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
         const n = S.notes[i];
         if (n.active && n.st === 0 && n.m === m && Math.abs(n.t - S.time) <= w) { best = n; break; }
       }
-      if (best) { best.st = 1; S.stats.hit++; checkDynamics(best, ev); keyboard.flash(m, 'ok', 300); }
+      if (best) {
+        best.st = 1; S.stats.hit++; checkDynamics(best, ev); keyboard.flash(m, 'ok', 300);
+        recordTiming(best);
+      }
       else { S.stats.wrong++; markError(S.time); keyboard.flash(m, 'bad'); }
     }
     updateInfo();
   });
+
+  /** Tempotila: osuman aikaero ja luokka (ajoissa / etuajassa / myöhässä). */
+  function recordTiming(n) {
+    const ms = timing.offsetMs(S.time, n.t, S.tempo);
+    n.tm = timing.record(S.tmStats, barOf(n.t), ms);
+    if (timing.isTimingError(ms)) markError(n.t);
+    S.holding.set(n.m, n);
+  }
+
+  /** Päästö: pidettiinkö pitkä nuotti tarpeeksi kauan. */
+  function releaseNote(m) {
+    const n = S.holding && S.holding.get(m);
+    if (!n || S.mode !== 'tempo') return;
+    S.holding.delete(m);
+    if (timing.recordRelease(S.tmStats, S.time - n.t, n.d)) n.tm = n.tm === 'ok' ? 'short' : n.tm;
+  }
+
+  /** Osuman väri ajoituksen mukaan. */
+  function hitColor(n) {
+    if (n.tm === 'early') return COL.early;
+    if (n.tm === 'late') return COL.late;
+    if (n.tm === 'short') return COL.short;
+    return COL.ok;
+  }
 
   // ---------- Tulokset ----------
   function accuracy() {
@@ -353,6 +386,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       if (isBest && prev) text += ' Uusi ennätys!';
       const ds = dyn.summary(S.dynStats);
       if (ds) text += ' ' + ds;
+      const ts = S.mode === 'tempo' ? timing.summary(S.tmStats) : '';
+      if (ts) text += ' ' + ts;
       if (acc >= 95 && S.tempo < 1) text += ' Kokeile seuraavaksi nopeampaa tempoa.';
       else if (acc < 70) text += ' Hidasta tempoa tai harjoittele lyhyempi pätkä silmukalla.';
       sum.textContent = text;
@@ -571,6 +606,19 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       c.globalAlpha = 1;
     }
 
+    // ajoituksen lämpökartta: ohut palkki tahdin yläpuolella (vihreä = ajoissa, sininen = etuajassa, oranssi = myöhässä)
+    if (S.mode === 'tempo' && S.tmStats && S.tmStats.n) {
+      for (const bm of timing.barMeans(S.tmStats)) {
+        const xa = Math.max(clefW, xOf(S.song.bars[bm.bar] ?? 0)), xb = Math.min(W, xOf(S.song.bars[bm.bar + 1] ?? S.song.duration));
+        if (xb <= xa) continue;
+        const cls = timing.classify(bm.mean);
+        c.fillStyle = cls === 'early' ? COL.early : cls === 'late' ? COL.late : COL.ok;
+        c.globalAlpha = 0.35 + 0.5 * Math.min(1, bm.abs / (timing.TOLERANCE * 3));
+        c.fillRect(xa + 2, Y(38), xb - xa - 4, 3 * k);
+      }
+      c.globalAlpha = 1;
+    }
+
     // dynamiikkamerkinnät viivastojen väliin
     if (S.dynOn && S.dynMarks.length) {
       c.fillStyle = COL.ink;
@@ -604,7 +652,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       const colorOf = (cn) => {
         const n = cn.ref;
         if (S.editing && n === editTarget()) return COL.accent;
-        if (n.st === 1) return COL.ok;
+        if (n.st === 1) return hitColor(n);
         if (n.st === 2) return COL.bad;
         if (step && step.notes.includes(n)) return COL.accent;
         return n.active || S.mode === 'listen' ? COL.ink : COL.grey;
@@ -628,7 +676,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       const yb = BOT[n.staff];
       const y = Y(yb - d * 5);
       let col = n.active || S.mode === 'listen' ? COL.ink : COL.grey;
-      if (n.st === 1) col = COL.ok;
+      if (n.st === 1) col = hitColor(n);
       else if (n.st === 2) col = COL.bad;
       else if ((step && step.notes.includes(n)) || (S.editing && n === editTarget())) col = COL.accent;
       // kesto
@@ -731,7 +779,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       const yb = yOf(n.t), yt = yOf(n.t + n.d);
       if (yb < 0) continue;
       let col = n.active || S.mode === 'listen' ? COL[n.hand] : '#6c655c';
-      if (n.st === 1) col = COL.ok;
+      if (n.st === 1) col = hitColor(n);
       else if (n.st === 2) col = COL.bad;
       c.fillStyle = col;
       const x = g.x + 2, w = g.w - 4;
