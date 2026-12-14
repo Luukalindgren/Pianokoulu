@@ -68,6 +68,7 @@ function badgeFacts() {
     log: store.load('log', {}),
     songLog: store.load('songLog', []),
     drillBest: store.load('drillBest', {}),
+    drillStreak: store.load('drillStreak', 0),
     stats: store.load('stats', {}),
     rhythmBest: store.load('rhythmBest', {}),
     planDone: store.load('planDone', {}),

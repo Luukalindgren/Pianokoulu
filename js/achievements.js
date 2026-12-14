@@ -1,7 +1,8 @@
 // Saavutukset ja viikkotavoite (DOM-riippumaton). Ehdot lasketaan olemassa olevista tilastoista:
 //   log:        päivä -> harjoitussekunnit
-//   songLog:    [{ id, mode, acc, tempo, d, part }]
+//   songLog:    [{ id, mode, hands, acc, tempo, d, part }]  (hands: R/L/B, puuttuu vanhoista)
 //   drillBest:  taso -> paras aikahaaste
+//   drillStreak: pisin oikeiden nuottien putki nuotinluvussa
 //   stats:      "G60" -> { t: [viimeiset vastausajat sekunteina], e }
 //   rhythmBest: kuvio -> { score }
 //   planDone:   päivä -> tehtyjen ohjelmien määrä
@@ -96,10 +97,14 @@ export const BADGES = [
     check: (f) => (f.songLog || []).some((r) => fullRun(r) && r.acc >= 90) },
   { id: 'taydellinen', title: 'Puhdas suoritus', desc: 'Soita kappale kokonaan 100 %:n tarkkuudella.',
     check: (f) => (f.songLog || []).some((r) => fullRun(r) && r.acc >= 100) },
+  { id: 'molemmat-kadet', title: 'Molemmin käsin', desc: 'Soita kappale kokonaan molemmin käsin vähintään 90 %:n tarkkuudella.',
+    check: (f) => (f.songLog || []).some((r) => fullRun(r) && r.hands === 'B' && r.acc >= 90) },
   { id: 'ohjelmisto-5', title: 'Ohjelmisto kasvaa', desc: 'Viisi kappaletta ohjelmistossa.',
     check: (f) => Object.keys((f.review && f.review.songs) || {}).length >= 5 },
   { id: 'aikahaaste-30', title: 'Nopea lukija', desc: '30 oikein aikahaasteessa minuutissa.',
     check: (f) => vals(f.drillBest).some((b) => b >= 30) },
+  { id: 'nuottiputki-100', title: 'Sata putkeen', desc: '100 oikeaa nuottia putkeen nuotinluvussa.',
+    check: (f) => (Number(f.drillStreak) || 0) >= 100 },
   { id: 'g-avain-2s', title: 'G-avain hallussa', desc: 'Kaikki G-avaimen nuotit A3–C6 keskimäärin alle 2 sekunnissa.',
     check: (f) => allFast(f.stats, 'G', 57, 84) },
   { id: 'f-avain-2s', title: 'F-avain hallussa', desc: 'Kaikki F-avaimen nuotit E2–C4 keskimäärin alle 2 sekunnissa.',
