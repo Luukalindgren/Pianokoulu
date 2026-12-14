@@ -72,8 +72,40 @@ try {
   await step('nuotinluku: kaikki tavat ja tasot', async () => {
     for (const m of ['name', 'time', 'play']) { await page.click(`#dModes button[data-mode=${m}]`); await sleep(50); }
     const n = await page.$$eval('#dLevels button', (e) => e.length);
-    assert.equal(n, 6);
+    assert.equal(n, 13);
     for (let i = n; i >= 1; i--) { await page.click(`#dLevels button:nth-child(${i})`); await sleep(50); }
+  });
+
+  await step('nuotinluku: oma taso etumerkeillä ja sävellajilla', async () => {
+    await page.$eval('#dLevels button:last-child', (b) => b.click());
+    await sleep(50);
+    assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display !== 'none'), 'oman tason asetukset puuttuvat');
+    await page.click('#dModes button[data-mode=name]');
+    await page.select('#dcAcc', 'both');
+    await page.select('#dcKey', '2');
+    await sleep(50);
+    assert.ok((await page.$$('#dNames button')).length > 7, 'etumerkkinimet puuttuvat');
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('path').length >= 3), 'sävellajin etumerkit puuttuvat');
+    await page.click('#dNames button');
+    await sleep(50);
+    assert.ok((await page.$eval('#dFeedback', (e) => e.textContent.trim())).length > 1, 'palaute puuttuu');
+    await page.select('#dcKey', '0');
+    await page.select('#dcAcc', 'none');
+    await page.click('#dLevels button:nth-child(1)');
+    await page.click('#dModes button[data-mode=play]');
+    await sleep(50);
+    assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display === 'none'));
+  });
+
+  await step('nuotinluku: maamerkkivihje', async () => {
+    await page.select('#dHints', 'landmark');
+    await sleep(50);
+    assert.match(await page.$eval('#dFeedback', (e) => e.textContent), /Maamerkki/);
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('g[opacity]').length <= 1), 'haalea maamerkki puuttuu');
+    await page.select('#dHints', 'name');
+    await sleep(50);
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('text').length >= 1), 'nimivihje puuttuu');
+    await page.select('#dHints', 'off');
   });
 
   await step('nuotinluku: soinnut', async () => {
@@ -176,6 +208,20 @@ try {
     await sleep(500);
     await page.click('#sMode button[data-v=tempo]');
     await page.click('#sView button[data-v=staff]');
+    // Esisyke: tempotilassa ensin laskenta 1-2-3-4
+    assert.equal(await page.$eval('#sCountIn', (e) => e.checked), true);
+    await page.click('#sPlay');
+    await sleep(250);
+    assert.equal(await page.$eval('#sView', (e) => e.dataset.count), '1');
+    await page.click('#sPlay');
+    await page.$eval('#sCountIn', (e) => e.click());
+    await page.click('#sMode button[data-v=wait]');
+    await page.click('#sMode button[data-v=tempo]');
+    await page.click('#sPlay');
+    await sleep(250);
+    assert.equal(await page.$eval('#sView', (e) => e.dataset.count), '0');
+    await page.click('#sPlay');
+    await page.$eval('#sCountIn', (e) => e.click());
     await page.click('#sBack');
     const cards = await page.$$('.songmain');
     assert.ok(cards.length >= 20, 'kirjasto tai klassikot puuttuvat');
@@ -301,6 +347,30 @@ try {
     await page.click('#pbStop');
     await sleep(100);
     assert.ok(!(await visible('#planBar')));
+  });
+
+  await step('kertaus: erääntynyt kappale näkyy kirjastossa, ohjelmistossa ja ohjelmassa', async () => {
+    await page.evaluate(() => {
+      const d = new Date(); d.setDate(d.getDate() - 3);
+      const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      localStorage.setItem('pianokoulu.songLog', JSON.stringify([{ id: 'b-tuiki', title: 'Tuiki tuiki tähtönen', mode: 'wait', acc: 96, tempo: 1, d: day, part: '' }]));
+      localStorage.setItem('pianokoulu.plan', JSON.stringify([{ type: 'review', min: 1 }]));
+      localStorage.setItem('pianokoulu.view', '"songs"');
+    });
+    await page.reload({ waitUntil: 'networkidle0' });
+    if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
+    await sleep(200);
+    assert.match(await page.$eval('#sDue', (e) => e.textContent), /Tuiki/);
+    assert.equal(await page.$$eval('.duebadge', (e) => e.length), 1);
+    await page.click('nav.tabs button[data-view=progress]');
+    await sleep(100);
+    assert.match(await page.$eval('#pRep', (e) => e.textContent), /Tuiki.*myöhässä/);
+    await page.click('nav.tabs button[data-view=plan]');
+    await page.click('#plStart');
+    await sleep(400);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'Tuiki tuiki tähtönen');
+    await page.click('#pbStop');
+    await sleep(100);
   });
 
   await step('edistyminen', async () => {

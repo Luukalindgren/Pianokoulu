@@ -226,7 +226,7 @@ export function createSightView({ keyboard, onPractice }) {
     const BOT = grand ? { G: 100, F: 200 } : { G: 100, F: 100 };
     c.fillStyle = COL.paper;
     c.fillRect(0, 0, W, cv.height);
-    const names = store.load('hints', false);
+    const names = store.load('hintMode', store.load('hints', false) ? 'name' : 'off') === 'name';
     const colorOf = (cn) => {
       const mk = S.marks[cn.ref.i];
       if (!mk) return COL.ink;

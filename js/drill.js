@@ -2,25 +2,23 @@
 // Tavat: Soita (soita oikea kosketin), Nimeä (valitse nuotin nimi), Aikahaaste (montako 60 sekunnissa),
 // Soinnut (intervallit ja kolmisoinnut) ja Prima vista (lyhyt melodia kerralla läpi).
 import { G_CLEF, F_CLEF } from './clefs.js';
-import { NAT, isWhite, octave, name, fullName, naturals, diaOf, pc, BOTTOM_DIA, fmtS } from './music.js';
+import { isWhite, name, fullName, diaOf, pc, BOTTOM_DIA, fmtS } from './music.js';
+import { PRESETS, DEFAULT_CUSTOM, customLevel, levelNotes, statKey, answerNames, spelledFull, keySigSteps, keyName, ACC_LABELS, CLEF_LABELS } from './levels.js';
+import { nearestLandmark, landmarkHint, showLandmark, HINT_MODES, AUTO_HINT_MS } from './landmarks.js';
+import { accidentalSharp, accidentalFlat, accidentalNatural } from './glyphs.js';
 import { onInput } from './input.js';
 import * as store from './storage.js';
 import { makeChordTask, isAnswer, chordProgress, INTERVAL_CHOICES, TRIAD_CHOICES } from './chords.js';
 import { createSightView } from './sightview.js';
 import { colors, onThemeChange } from './theme.js';
 
-export const LEVELS = [
-  { title: '1. G-avain: viisi ensimmäistä', sub: 'C4–G4, keski-C:stä ylöspäin', pools: [['G', 60, 67]] },
-  { title: '2. G-avain: koko viivasto', sub: 'C4–G5', pools: [['G', 60, 79]] },
-  { title: '3. G-avain: apuviivat', sub: 'A3–C6', pools: [['G', 57, 84]] },
-  { title: '4. F-avain: viisi ensimmäistä', sub: 'C3–G3', pools: [['F', 48, 55]] },
-  { title: '5. F-avain: viivasto ja apuviivat', sub: 'E2–C4', pools: [['F', 40, 60]] },
-  { title: '6. Molemmat avaimet', sub: 'E2–C6 isolla nuottiviivastolla', pools: [['G', 57, 84], ['F', 40, 64]], grand: true },
-];
+// Valmiit tasot (js/levels.js) ja viimeisenä oma taso, joka päivitetään paikallaan.
+export const LEVELS = [...PRESETS, customLevel(store.load('customLevel', DEFAULT_CUSTOM))];
+const CUSTOM = LEVELS.length - 1;
 
 const NS = 'http://www.w3.org/2000/svg';
 let INK, OK, BAD, PAPER; // päivitetään teeman väreistä joka piirrolla
-const STAFF_X0 = 6, STAFF_X1 = 194, NOTE_X = 112, GHOST_X = 152;
+const STAFF_X0 = 6, STAFF_X1 = 194, NOTE_X = 112, GHOST_X = 170, LANDMARK_X = 144, KEYSIG_X = 40;
 const CHALLENGE_MS = 60000;
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +32,9 @@ export function createDrill({ keyboard, onPractice }) {
     active: false,
     mode: store.load('drillMode', 'play'),
     level: Math.min(Math.max(store.load('level', 0), 0), LEVELS.length - 1),
-    hints: store.load('hints', false),
+    hintMode: store.load('hintMode', store.load('hints', false) ? 'name' : 'off'), // off | landmark | auto | name
+    get hints() { return this.hintMode === 'name'; },
+    hintTimer: null,
     stats: store.load('stats', {}), // "G60" -> { t: [5 viimeistä aikaa], e: virheitä }
     best: store.load('drillBest', {}), // taso -> paras aikahaaste
     target: null,
@@ -69,48 +69,65 @@ export function createDrill({ keyboard, onPractice }) {
     svg.setAttribute('viewBox', lv.grand ? `0 20 ${w} 222` : `0 20 ${w} 130`);
   }
 
-  function drawStaff(clef) {
+  function drawStaff(clef, sf = 0) {
     const b = BOTTOM[clef];
     for (let i = 0; i < 5; i++) el('line', { x1: STAFF_X0, x2: staffX1, y1: b - i * 10, y2: b - i * 10, stroke: INK, 'stroke-width': 1 });
     el('path', { d: clef === 'G' ? G_CLEF : F_CLEF, fill: INK, transform: `translate(10,${clef === 'G' ? b - 10 : b - 30})` });
+    keySigSteps(sf, clef).forEach((s, i) => {
+      el('path', { d: (sf > 0 ? accidentalSharp : accidentalFlat).d, fill: INK, transform: `translate(${KEYSIG_X + i * 9},${b - (s - BOTTOM_DIA[clef]) * 5})` });
+    });
   }
 
-  function drawNote(clef, m, x, color, label) {
-    const d = diaOf(m) - BOTTOM_DIA[clef];
+  // Nuotin x-paikka: sävellajin etumerkit siirtävät nuottia oikealle.
+  const noteX = (sf) => Math.max(NOTE_X, KEYSIG_X + Math.abs(sf || 0) * 9 + 30);
+
+  /** sp = { step, acc } kirjoitusasu; ilman sitä mustat koskettimet ylennyksinä. */
+  function drawNote(clef, m, x, color, label, sp) {
+    const step = sp ? sp.step : diaOf(m);
+    const acc = sp ? sp.acc : isWhite(m) ? null : 1;
+    const d = step - BOTTOM_DIA[clef];
     const y = BOTTOM[clef] - d * 5;
     const g = el('g', {});
     for (let s = -2; s >= d; s -= 2) el('line', { x1: x - 11, x2: x + 11, y1: BOTTOM[clef] - s * 5, y2: BOTTOM[clef] - s * 5, stroke: INK, 'stroke-width': 1.2 }, g);
     for (let s = 10; s <= d; s += 2) el('line', { x1: x - 11, x2: x + 11, y1: BOTTOM[clef] - s * 5, y2: BOTTOM[clef] - s * 5, stroke: INK, 'stroke-width': 1.2 }, g);
     el('ellipse', { cx: x, cy: y, rx: 7, ry: 5, fill: color, transform: `rotate(-18 ${x} ${y})` }, g);
     el('ellipse', { cx: x, cy: y, rx: 2.6, ry: 4.1, fill: PAPER, transform: `rotate(-55 ${x} ${y})` }, g);
-    if (!isWhite(m)) {
-      const sx = x - 17;
-      el('line', { x1: sx - 2, x2: sx - 2, y1: y - 9, y2: y + 10, stroke: color, 'stroke-width': 1.1 }, g);
-      el('line', { x1: sx + 2, x2: sx + 2, y1: y - 10, y2: y + 9, stroke: color, 'stroke-width': 1.1 }, g);
-      el('line', { x1: sx - 5, x2: sx + 5, y1: y - 2, y2: y - 4.5, stroke: color, 'stroke-width': 2.4 }, g);
-      el('line', { x1: sx - 5, x2: sx + 5, y1: y + 4.5, y2: y + 2, stroke: color, 'stroke-width': 2.4 }, g);
+    if (acc !== null) {
+      const gl = acc > 0 ? accidentalSharp : acc < 0 ? accidentalFlat : accidentalNatural;
+      el('path', { d: gl.d, fill: color, transform: `translate(${x - 11 - gl.w},${y})` }, g);
     }
     if (label) {
       const ly = d > 9 ? y - 11 : Math.max(y + 20, BOTTOM[clef] + 16);
       const t = el('text', { x, y: ly, 'text-anchor': 'middle', 'font-size': 11, fill: color }, g);
       t.textContent = label;
     }
+    return g;
   }
 
   function render(flash) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     ({ ink: INK, ok: OK, bad: BAD, paper: PAPER } = colors());
     const lv = LEVELS[st.level];
+    const sf = st.mode === 'play' || st.mode === 'name' || st.mode === 'time' ? st.target?.sf || 0 : 0;
     if (lv.grand) {
-      drawStaff('G');
-      drawStaff('F');
+      drawStaff('G', sf);
+      drawStaff('F', sf);
       el('line', { x1: STAFF_X0, x2: STAFF_X0, y1: BOTTOM.G - 40, y2: BOTTOM.F, stroke: INK, 'stroke-width': 1.4 });
-    } else drawStaff(lv.pools[0][0]);
+    } else drawStaff(lv.pools[0][0], sf);
     if (st.mode === 'chord') { renderChord(flash); return; }
     if (st.mode === 'sight') { sight.redraw(); return; }
     const t = st.target;
     if (!t) return;
-    drawNote(t.clef, t.midi, NOTE_X, flash === 'ok' ? OK : INK, st.hints ? name(t.midi) : '');
+    drawNote(t.clef, t.midi, noteX(t.sf), flash === 'ok' ? OK : INK, st.hints ? t.name : '', t);
+    if (landmarkOn()) {
+      const { landmark: lm, diff } = nearestLandmark(t.clef, t.step);
+      if (diff) {
+        const g = drawNote(t.clef, 0, LANDMARK_X, INK, '', { step: lm.step, acc: null });
+        g.setAttribute('opacity', 0.4);
+        const y = BOTTOM[t.clef] - (lm.step - BOTTOM_DIA[t.clef]) * 5;
+        el('text', { x: LANDMARK_X, y: y - 9, 'text-anchor': 'middle', 'font-size': 10, fill: INK }, g).textContent = lm.short;
+      }
+    }
     if (st.wrong !== null && st.mode !== 'name') {
       const gc = lv.grand ? (st.wrong >= 60 ? 'G' : 'F') : t.clef;
       const d = diaOf(st.wrong) - BOTTOM_DIA[gc];
@@ -139,21 +156,20 @@ export function createDrill({ keyboard, onPractice }) {
   }
 
   // ---------- Tehtävät ----------
-  const key = (n) => n.clef + n.midi;
+  const key = statKey;
   function avgTime(k) {
     const s = st.stats[k];
     if (!s || !s.t.length) return null;
     return s.t.reduce((a, b) => a + b, 0) / s.t.length;
   }
+  let cand = null; // välimuisti: tason nuotit kirjoitusasuineen
   function candidates() {
-    const out = [];
-    for (const [clef, lo, hi] of LEVELS[st.level].pools) for (const m of naturals(lo, hi)) out.push({ clef, midi: m });
-    return out;
+    return cand || (cand = levelNotes(LEVELS[st.level]));
   }
   function pick() {
     const c = candidates(), prev = st.target;
     const w = c.map((n) => {
-      if (prev && prev.clef === n.clef && prev.midi === n.midi) return 0;
+      if (prev && prev.clef === n.clef && prev.midi === n.midi && prev.step === n.step) return 0;
       const a = avgTime(key(n)), s = st.stats[key(n)];
       let x = a === null ? 1.5 : 0.6 + Math.min(a, 6) * 0.6; // hitaat nuotit useammin
       if (s && s.e) x += Math.min(s.e, 5) * 0.15;
@@ -161,9 +177,14 @@ export function createDrill({ keyboard, onPractice }) {
     });
     let r = Math.random() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; }
-    return c[c.length - 1];
+    return c[c.length - 1] || null;
   }
+  const landmarkOn = () => st.target && !st.locked && (st.mode === 'play' || st.mode === 'name' || st.mode === 'time')
+    && showLandmark(st.hintMode, performance.now() - st.shownAt, st.missed);
+  const landmarkText = () => (landmarkOn() ? landmarkHint(st.target.clef, st.target.step) : '');
+
   function next() {
+    clearTimeout(st.hintTimer);
     st.wrong = null;
     st.missed = false;
     st.locked = false;
@@ -171,8 +192,14 @@ export function createDrill({ keyboard, onPractice }) {
     if (st.mode === 'chord') { nextChord(); return; }
     if (st.mode === 'sight') return;
     st.target = pick();
-    setFeedback('', '');
+    setFeedback(st.target ? landmarkText() : 'Näillä asetuksilla ei löydy yhtään nuottia. Muuta oman tason asetuksia.', st.target ? '' : 'bad');
     render();
+    if (st.hintMode === 'auto' && st.target) {
+      const t = st.target;
+      st.hintTimer = setTimeout(() => {
+        if (st.active && st.target === t && !st.locked && !st.missed) { setFeedback(landmarkText(), ''); render(); }
+      }, AUTO_HINT_MS);
+    }
   }
 
   function nextChord() {
@@ -218,7 +245,8 @@ export function createDrill({ keyboard, onPractice }) {
     }
     st.missed = true;
     st.wrong = m ?? null;
-    setFeedback(text, 'bad');
+    const lm = landmarkText();
+    setFeedback(text + (lm ? ' ' + lm : ''), 'bad');
     render();
     updatePanel();
   }
@@ -280,11 +308,11 @@ export function createDrill({ keyboard, onPractice }) {
     const t = st.target;
     onPractice();
     if (st.mode === 'name') {
-      if (pc(m) === pc(t.midi)) { keyboard.flash(m, 'ok'); correct(name(t.midi)); }
+      if (pc(m) === pc(t.midi)) { keyboard.flash(m, 'ok'); correct(t.name); }
       else { keyboard.flash(m, 'bad'); wrongAnswer('Soitit ' + name(m) + '. Kokeile uudelleen.'); }
       return;
     }
-    if (m === t.midi) { keyboard.flash(m, 'ok'); correct(fullName(m)); return; }
+    if (m === t.midi) { keyboard.flash(m, 'ok'); correct(m === 60 && !t.alter ? fullName(m) : spelledFull(t)); return; }
     keyboard.flash(m, 'bad');
     let hint;
     if (name(m) === name(t.midi)) hint = ' Oikea nimi, väärä oktaavi.';
@@ -295,7 +323,7 @@ export function createDrill({ keyboard, onPractice }) {
   function onName(n) {
     if (!st.active || !st.target || st.locked || st.mode !== 'name') return;
     onPractice();
-    if (n === name(st.target.midi)) correct(n);
+    if (n === st.target.name) correct(n);
     else wrongAnswer('Valitsit ' + n + '. Kokeile uudelleen.');
   }
 
@@ -305,7 +333,7 @@ export function createDrill({ keyboard, onPractice }) {
   function checkPromotion() {
     const b = $('dBanner');
     const r = st.recent;
-    if (st.level >= LEVELS.length - 1 || r.length < 20) { b.classList.remove('show'); return; }
+    if (st.level >= CUSTOM - 1 || r.length < 20) { b.classList.remove('show'); return; }
     const first = r.filter((x) => x.first).length;
     const times = r.map((x) => x.t).sort((a, c) => a - c);
     if (first >= 18 && times[10] < 2.5) {
@@ -373,7 +401,7 @@ export function createDrill({ keyboard, onPractice }) {
     for (const x of list) {
       const li = document.createElement('li');
       const l = document.createElement('span');
-      l.textContent = (x.n.clef === 'G' ? 'G-avain' : 'F-avain') + ' · ' + name(x.n.midi) + octave(x.n.midi);
+      l.textContent = (x.n.clef === 'G' ? 'G-avain' : 'F-avain') + ' · ' + spelledFull(x.n) + (x.n.sf ? ' · ' + keyName(x.n.sf).replace(/ \(.*/, '') : '');
       const r = document.createElement('span');
       r.className = 't';
       r.textContent = fmtS(x.a) + (x.e ? ` · ${x.e} virhe${x.e > 1 ? 'ttä' : ''}` : '');
@@ -401,6 +429,7 @@ export function createDrill({ keyboard, onPractice }) {
   function setKeyboardRange() {
     let lo = 127, hi = 0;
     for (const p of LEVELS[st.level].pools) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[2]); }
+    if (lo > hi) { lo = 60; hi = 72; }
     keyboard.setRange(lo, hi, LEVELS[st.level].pools[0][0] === 'F' && !LEVELS[st.level].grand ? 48 : 60);
   }
 
@@ -410,6 +439,9 @@ export function createDrill({ keyboard, onPractice }) {
     store.save('level', i);
     st.recent = [];
     st.target = null;
+    cand = null;
+    buildNames();
+    $('dCustom').classList.toggle('show', i === CUSTOM);
     $('dBanner').classList.remove('show');
     layout();
     buildLevels();
@@ -468,19 +500,57 @@ export function createDrill({ keyboard, onPractice }) {
   // ---------- Kytkennät ----------
   document.querySelectorAll('#dChordKind button').forEach((b) => b.addEventListener('click', () => setChordKind(b.dataset.k)));
   buildChordNames();
-  const names = $('dNames');
-  for (const n of NAT) {
-    const b = document.createElement('button');
-    b.textContent = n;
-    b.addEventListener('click', () => onName(n));
-    names.appendChild(b);
+  function buildNames() {
+    const names = $('dNames');
+    names.innerHTML = '';
+    for (const n of answerNames(candidates())) {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.addEventListener('click', () => onName(n));
+      names.appendChild(b);
+    }
   }
+
+  // ---------- Oma taso ----------
+  function buildCustom() {
+    const cfg = { ...DEFAULT_CUSTOM, ...store.load('customLevel', DEFAULT_CUSTOM) };
+    const fill = (id, opts, val) => {
+      const s = $(id);
+      s.innerHTML = '';
+      for (const [v, t] of opts) { const o = document.createElement('option'); o.value = v; o.textContent = t; s.appendChild(o); }
+      s.value = String(val);
+    };
+    const range = [];
+    for (let m = 36; m <= 96; m++) if (isWhite(m)) range.push([m, fullName(m)]);
+    fill('dcClef', Object.entries(CLEF_LABELS), cfg.clef);
+    fill('dcLo', range, cfg.lo);
+    fill('dcHi', range, cfg.hi);
+    fill('dcLedger', [0, 1, 2, 3, 4].map((n) => [n, n === 0 ? 'Ei apuviivoja' : `Enintään ${n}`]), cfg.ledger);
+    fill('dcAcc', Object.entries(ACC_LABELS), cfg.acc);
+    const keys = [];
+    for (let sf = -6; sf <= 6; sf++) keys.push([sf, keyName(sf)]);
+    fill('dcKey', keys, cfg.sf);
+  }
+  function readCustom() {
+    const cfg = {
+      clef: $('dcClef').value, lo: +$('dcLo').value, hi: +$('dcHi').value,
+      ledger: +$('dcLedger').value, acc: $('dcAcc').value, sf: +$('dcKey').value,
+    };
+    store.save('customLevel', cfg);
+    LEVELS[CUSTOM] = customLevel(cfg);
+    setLevel(CUSTOM);
+  }
+  buildCustom();
+  for (const id of ['dcClef', 'dcLo', 'dcHi', 'dcLedger', 'dcAcc', 'dcKey']) $(id).addEventListener('change', readCustom);
+  buildNames();
+  $('dCustom').classList.toggle('show', st.level === CUSTOM);
   document.querySelectorAll('#dModes button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('dStart').addEventListener('click', startChallenge);
-  $('dBannerBtn').addEventListener('click', () => setLevel(Math.min(st.level + 1, LEVELS.length - 1)));
+  $('dBannerBtn').addEventListener('click', () => setLevel(Math.min(st.level + 1, CUSTOM - 1)));
   const hintsEl = $('dHints');
-  hintsEl.checked = st.hints;
-  hintsEl.addEventListener('change', () => { st.hints = hintsEl.checked; store.save('hints', st.hints); render(); });
+  for (const [v, t] of Object.entries(HINT_MODES)) { const o = document.createElement('option'); o.value = v; o.textContent = t; hintsEl.appendChild(o); }
+  hintsEl.value = st.hintMode;
+  hintsEl.addEventListener('change', () => { st.hintMode = hintsEl.value; store.save('hintMode', st.hintMode); render(); if (st.target && !st.locked) setFeedback(landmarkText(), ''); });
   $('dReset').addEventListener('click', () => {
     if (!confirm('Nollataanko nuotinluvun tilastot?')) return;
     st.stats = {};
