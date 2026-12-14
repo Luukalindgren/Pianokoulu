@@ -2,6 +2,7 @@
 import { parseNoteName } from './music.js';
 import { parseMidi, midiToSong, finishSong } from './midifile.js';
 import * as store from './storage.js';
+import { CLASSICS, classicSub, classicMidi } from './classics.js';
 
 // Merkintä: "C4" = yksi isku, "C4/2" = kaksi iskua, "C4+E4/2" = sointu, "r/1" = tauko. "|" on vain luettavuutta varten.
 const BUILTIN = [
@@ -92,12 +93,23 @@ function fromB64(b64) {
 
 export function listSongs() {
   const own = store.load('songs', []).map((s) => ({ id: s.id, title: s.title, sub: 'Oma MIDI-tiedosto', own: true }));
-  return [...own, ...BUILTIN.map((b) => ({ id: b.id, title: b.title, sub: b.sub, own: false }))];
+  const builtin = BUILTIN.map((b) => ({ id: b.id, title: b.title, sub: b.sub, own: false }));
+  const classics = CLASSICS.map((c) => ({ id: 'k-' + c.id, title: c.title, sub: classicSub(c), own: false, classic: true }));
+  return [...own, ...builtin, ...classics];
 }
 
 export function loadSong(id) {
   const b = BUILTIN.find((x) => x.id === id);
   if (b) { const s = buildBuiltin(b); s.id = id; return s; }
+  const classic = classicMidi(id);
+  if (classic) {
+    const c = CLASSICS.find((x) => 'k-' + x.id === id);
+    const s = midiToSong(parseMidi(classic), c.title);
+    s.id = id;
+    const hands = store.load('classicHands', {})[id];
+    if (hands) s.parts.forEach((p, i) => { if (hands[i]) p.hand = hands[i]; });
+    return s;
+  }
   const rec = store.load('songs', []).find((x) => x.id === id);
   if (!rec) throw new Error('Kappaletta ei löytynyt.');
   const song = midiToSong(parseMidi(fromB64(rec.data)), rec.title);
@@ -120,6 +132,12 @@ export async function importFile(file) {
 }
 
 export function saveHands(id, parts) {
+  if (id.startsWith('k-')) {
+    const all = store.load('classicHands', {});
+    all[id] = parts.map((p) => p.hand);
+    store.save('classicHands', all);
+    return;
+  }
   const list = store.load('songs', []);
   const rec = list.find((x) => x.id === id);
   if (!rec) return;

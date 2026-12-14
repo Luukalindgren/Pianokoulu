@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { listSongs, loadSong } from '../js/songs.js';
 
 test('valmiit kappaleet latautuvat', () => {
-  const list = listSongs().filter((s) => !s.own);
+  const list = listSongs().filter((s) => !s.own && !s.classic);
   assert.ok(list.length >= 5);
   for (const s of list) {
     const song = loadSong(s.id);
@@ -20,7 +20,7 @@ test('valmiit kappaleet latautuvat', () => {
 });
 
 test('mikään nuotti ei jatku viimeisen tahdin yli', () => {
-  for (const s of listSongs().filter((x) => !x.own)) {
+  for (const s of listSongs().filter((x) => !x.own && !x.classic)) {
     const song = loadSong(s.id);
     const last = song.bars[song.bars.length - 1];
     for (const n of song.notes) assert.ok(n.t + n.d <= last + 0.01, `${s.title}: nuotti ${n.m} @ ${n.t}`);

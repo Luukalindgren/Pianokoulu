@@ -13,7 +13,7 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 
 **Kappaleet**:
 
-- Valmiina muutama harjoituskappale ja voit **tuoda omia MIDI-tiedostoja** (.mid). Ne tallentuvat selaimeen.
+- Valmiina muutama harjoituskappale ja 15 **klassikkoa** (mm. Für Elise, Bachin C-duuripreludi, Petzoldin menuetit, Schumannin Melodia, Satien Gymnopédie, Mozartin Sonata facile). Klassikot on tehty Mutopia Projectin vapaista nuotinnoksista, lähteet ja lisenssit: [songs/klassikot/LÄHTEET.md](songs/klassikot/L%C3%84HTEET.md). Voit myös **tuoda omia MIDI-tiedostoja** (.mid). Ne tallentuvat selaimeen.
 - **Odota**: kappale etenee ja pysähtyy jokaiseen nuottiin tai sointuun, kunnes soitat sen.
 - **Tempo**: kappale etenee valitulla tempolla (25–150 %), osumat ja ohitukset lasketaan. Alussa tahdin esilaskenta.
 - **Kuuntele**: sivu soittaa kappaleen ja näyttää koskettimet.
