@@ -21,6 +21,8 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - Oikea, vasen tai molemmat kädet, toinen käsi voi soida taustalla. Tahtivälin toisto (silmukka), metronomi.
 - Raidat voi jakaa käsille itse, jos automaattinen jako menee väärin.
 
+**Päivän ohjelma**: muokattava harjoitusohjelma (oletuksena 5 min nuotinlukua, 10 min kappaletta ja 2 min aikahaaste). Sivu vie vaiheet läpi ajastimen kanssa, ajastinpalkki kulkee mukana välilehdeltä toiselle ja soi, kun on aika siirtyä seuraavaan.
+
 **Edistyminen**: harjoitusminuutit 14 päivältä, päiväputki, tasojen ennätykset ja viimeksi soitetut kappaleet. Varmuuskopio JSON-tiedostona.
 
 ## Käyttö MIDIWeb Browserissa
@@ -69,6 +71,8 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `index.html` | Sivun rakenne |
 | `css/style.css` | Tyylit |
 | `js/app.js` | Välilehdet, harjoitusaika, edistymisnäkymä |
+| `js/plan.js` | Päivän ohjelman vaiheet ja ajastin |
+| `js/planview.js` | Ohjelma-välilehti ja ajastinpalkki |
 | `js/drill.js` | Nuotinlukutreeni |
 | `js/practice.js` | Kappaleharjoittelu ja sen piirto |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
