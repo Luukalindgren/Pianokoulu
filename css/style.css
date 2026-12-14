@@ -112,8 +112,16 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .namebtns.words button { font-size: 16px; padding: 12px 0; }
 .seg.sub { display: none; margin: 8px 12px 0; }
 .seg.sub.show { display: inline-flex; }
-.sightbar { display: none; padding: 0 12px 12px; }
-.sightbar.show { display: block; }
+/* Prima vista: oma nuottikuva ja asetukset; nuotinluvun omat osat piiloon */
+.sightview { display: none; padding: 0 8px 12px; }
+#view-drill.sight .sightview { display: block; }
+#view-drill.sight .staffwrap, #view-drill.sight #dFeedback, #view-drill.sight .drillonly { display: none; }
+.svset { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 4px 4px 8px; font-size: 14px; }
+.svset select { padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--btn); color: var(--ink); max-width: 100%; }
+.svtempo { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.svtempo input[type=range] { width: 110px; }
+#svStaff { width: 100%; display: block; border-radius: 8px; }
+.svbtns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .banner { display: none; margin: 0 12px 10px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); color: var(--ok-ink); font-size: 15px; align-items: center; justify-content: space-between; gap: 10px; }
 .banner.show { display: flex; }
 .banner button { background: var(--ok); color: #fff; border: 0; white-space: nowrap; }

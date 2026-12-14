@@ -94,13 +94,39 @@ try {
 
   await step('nuotinluku: prima vista', async () => {
     await page.click('#dModes button[data-mode=sight]');
-    await sleep(50);
-    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length >= 16), 'melodia puuttuu');
-    for (const k of 'asdfghjk') { await page.keyboard.press(k); await sleep(30); }
     await sleep(100);
-    assert.match(await page.$eval('#dFeedback', (e) => e.textContent), /\d\/8 oikein/);
-    await page.click('#dSightNew');
+    assert.ok(await page.$eval('#svStaff', (e) => e.height > 50), 'nuottikuva puuttuu');
+    assert.equal(await page.$$eval('#svLevel option', (e) => e.length), 18);
+    assert.ok(await page.$eval('.drillonly', (e) => getComputedStyle(e).display === 'none'), 'nuotinluvun paneelit näkyvät');
+    await page.select('#svHands', 'B');
+    await page.select('#svKey', '2');
+    await page.select('#svMeter', '3/4');
+    await page.$eval('#svTempo', (e) => { e.value = 150; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); });
+    await sleep(100);
+    assert.match(await page.$eval('#svFeedback', (e) => e.textContent), /D-duuri · 3\/4/);
+    const h2 = await page.$eval('#svStaff', (e) => e.height);
+    await page.select('#svHands', 'R');
+    await sleep(100);
+    assert.ok(await page.$eval('#svStaff', (e) => e.height) < h2, 'yhden viivaston pitäisi olla matalampi');
+    await page.click('#svStart');
+    await sleep(200);
+    assert.equal(await page.$eval('#svStart', (e) => e.textContent), 'Keskeytä');
+    await page.click('#svStart');
+    assert.match(await page.$eval('#svFeedback', (e) => e.textContent), /Keskeytetty/);
+    await page.keyboard.press('d'); // mikä tahansa kosketin aloittaa
+    for (let i = 0; i < 160; i++) {
+      if (/säveltä/.test(await page.$eval('#svFeedback', (e) => e.textContent))) break;
+      if (i % 10 === 5) await page.keyboard.press('f');
+      await sleep(100);
+    }
+    assert.match(await page.$eval('#svFeedback', (e) => e.textContent), /\d+\/\d+ säveltä · ajoitus/);
+    assert.equal(await page.$eval('#svStart', (e) => e.textContent), 'Soita uudelleen');
+    await page.select('#svMeter', '');
+    await page.select('#svHands', '');
+    await page.select('#svKey', '');
+    await page.click('#svNew');
     await page.click('#dModes button[data-mode=play]');
+    assert.ok(await page.$eval('.drillonly', (e) => getComputedStyle(e).display !== 'none'), 'paneelit eivät palanneet');
   });
 
   await step('kappaleet: MIDI-tuonti ja Odota-tila', async () => {
