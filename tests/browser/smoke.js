@@ -77,7 +77,7 @@ try {
   });
 
   await step('nuotinluku: oma taso etumerkeillä ja sävellajilla', async () => {
-    await page.click('#dLevels button:last-child');
+    await page.$eval('#dLevels button:last-child', (b) => b.click());
     await sleep(50);
     assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display !== 'none'), 'oman tason asetukset puuttuvat');
     await page.click('#dModes button[data-mode=name]');
