@@ -382,6 +382,7 @@ try {
     await page.click('#cOpen');
     await sleep(400);
     assert.match(await page.$eval('#sTitle', (e) => e.textContent), /^C – F · Alberti-basso · vasen käsi/);
+    assert.ok(await page.$eval('#sChordSyms', (e) => e.checked)); // sointumerkit oletuksena näkyvissä
     await page.click('#sBack');
     await page.click('nav.tabs button[data-view=train]');
     await page.select('#cProg', 'pop');
