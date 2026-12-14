@@ -21,10 +21,23 @@
     <button data-view="drill">Nuotinluku</button>
     <button data-view="songs">Kappaleet</button>
     <button data-view="train">Rytmi &amp; korva</button>
+    <button data-view="plan">Ohjelma</button>
     <button data-view="progress">Edistyminen</button>
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
 </header>
+
+<div class="planbar" id="planBar">
+  <div class="pbfill" id="pbFill"></div>
+  <span class="pbstep" id="pbStep"></span>
+  <b class="pbclock" id="pbClock"></b>
+  <span class="pbmsg" id="pbMsg"></span>
+  <span class="pbbtns">
+    <button id="pbPause">Tauko</button>
+    <button id="pbNext" class="primary">Seuraava</button>
+    <button id="pbStop" class="ghost">Lopeta</button>
+  </span>
+</div>
 
 <main>
   <!-- ============ NUOTINLUKU ============ -->
@@ -35,6 +48,12 @@
           <button data-mode="play">Soita</button>
           <button data-mode="name">Nimeä</button>
           <button data-mode="time">Aikahaaste</button>
+          <button data-mode="chord">Soinnut</button>
+          <button data-mode="sight">Prima vista</button>
+        </div>
+        <div class="seg sub" id="dChordKind">
+          <button data-k="int">Intervallit</button>
+          <button data-k="tri">Kolmisoinnut</button>
         </div>
         <div class="help" id="dHelp"></div>
         <div class="staffwrap">
@@ -49,6 +68,8 @@
         </div>
         <div class="feedback" id="dFeedback">&nbsp;</div>
         <div class="namebtns" id="dNames"></div>
+        <div class="namebtns words" id="dChordNames"></div>
+        <div class="sightbar" id="dSight"><button class="primary" id="dSightNew">Uusi melodia</button></div>
         <div class="banner" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
       </div>
     </div>
@@ -113,7 +134,19 @@
         </div>
         <div class="progress"><div id="sProgress"></div></div>
         <div class="info" id="sInfo"></div>
+        <div class="dyn" id="sDyn"></div>
         <div class="summary" id="sSummary"></div>
+        <div class="fingerbar" id="sFingerBar">
+          <span id="sFingerNote"></span>
+          <div class="fbtns">
+            <button id="sFingerPrev" aria-label="Edellinen">‹</button>
+            <button data-f="1">1</button><button data-f="2">2</button><button data-f="3">3</button><button data-f="4">4</button><button data-f="5">5</button>
+            <button data-f="0" aria-label="Poista sormitus">×</button>
+            <button id="sFingerNext" aria-label="Seuraava">›</button>
+            <button id="sFingerDone" class="primary">Valmis</button>
+          </div>
+          <small class="muted">1 = peukalo … 5 = pikkusormi. Voit myös painaa numeroita näppäimistöltä tai soittaa nuotin pianolla valitaksesi sen.</small>
+        </div>
         <div id="sStaffCard"><canvas id="sStaff"></canvas></div>
       </div>
 
@@ -157,9 +190,14 @@
         <div class="optgroup toggles">
           <label class="check"><input type="checkbox" id="sAccomp"> Soita toinen käsi taustalle</label>
           <label class="check"><input type="checkbox" id="sKeysHint"> Näytä seuraavat koskettimet</label>
+          <label class="check"><input type="checkbox" id="sRhythm"> Rytmimerkintä</label>
+          <label class="check"><input type="checkbox" id="sFingers"> Sormitukset</label>
+          <label class="check"><input type="checkbox" id="sDynamics"> Dynamiikka</label>
           <label class="check"><input type="checkbox" id="sNames"> Nuottinimet</label>
           <label class="check"><input type="checkbox" id="sMetro"> Metronomi</label>
         </div>
+        <div class="trouble" id="sTrouble"></div>
+        <button id="sEditFingers" class="small">Muokkaa sormituksia</button>
         <details class="parts">
           <summary>Raidat ja kädet</summary>
           <div id="sParts"></div>
@@ -232,6 +270,21 @@
         <ul class="slow" id="eWeak"></ul>
       </div>
     </aside>
+  </section>
+
+  <!-- ============ PÄIVÄN OHJELMA ============ -->
+  <section class="view" id="view-plan">
+    <div class="card panel">
+      <h2>Päivän ohjelma</h2>
+      <p class="muted" id="plStatus"></p>
+      <div class="plsteps" id="plSteps"></div>
+      <div class="plactions">
+        <button id="plAdd">Lisää vaihe</button>
+        <button class="linkbtn" id="plReset">Palauta oletusohjelma</button>
+        <span class="pltotal" id="plTotal"></span>
+      </div>
+      <button class="primary big" id="plStart">Aloita ohjelma</button>
+    </div>
   </section>
 
   <!-- ============ EDISTYMINEN ============ -->

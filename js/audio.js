@@ -1,7 +1,9 @@
-// Yksinkertainen pianomainen syntetisaattori Web Audiolla.
+// Pianoääni Web Audiolla: oikean flyygelin näytteet (Salamander Grand Piano), ja niiden
+// latautuessa tai jos lataus ei onnistu, yksinkertainen pianomainen syntetisaattori.
 // Käytetään ruudun koskettimille, tietokoneen näppäimille ja kappaleiden säestykselle.
 // MIDI-pianolta tulevia nuotteja ei soiteta (piano soi itse).
 import { freq } from './music.js';
+import { nearestSample, loadOrder, velocityShape } from './samples.js';
 
 let ctx = null;
 let master = null;
@@ -19,7 +21,83 @@ function ensure() {
     comp.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') ctx.resume();
+  loadSamples();
   return ctx;
+}
+
+// ---------- Näytteet ----------
+// Ladataan kerran ja tallennetaan selaimen välimuistiin (Cache API), joten seuraavilla
+// kerroilla ja ilman verkkoa ne tulevat suoraan laitteelta.
+const SAMPLE_CACHE = 'pianokoulu-piano-v1';
+const buffers = new Map(); // näytteen midi -> AudioBuffer
+let loading = false;
+
+function sampleBase() {
+  // Yksitiedostoversio (avattu tiedostona) hakee näytteet julkaistulta sivulta.
+  if (location.protocol === 'file:') return 'https://luukalindgren.github.io/Pianokoulu/audio/piano/';
+  return new URL('audio/piano/', document.baseURI).href;
+}
+
+async function fetchSample(url) {
+  const cache = typeof caches !== 'undefined' ? await caches.open(SAMPLE_CACHE).catch(() => null) : null;
+  let res = cache && (await cache.match(url));
+  if (!res) {
+    res = await fetch(url);
+    if (!res.ok) throw new Error(res.status + ' ' + url);
+    if (cache) cache.put(url, res.clone()).catch(() => {});
+  }
+  return res.arrayBuffer();
+}
+
+function decode(data) {
+  // Vanha Safari tuntee vain takaisinkutsuversion.
+  return new Promise((ok, fail) => {
+    const p = ctx.decodeAudioData(data, ok, fail);
+    if (p && p.then) p.then(ok, fail);
+  });
+}
+
+function loadSamples() {
+  if (loading || !ctx) return;
+  loading = true;
+  const base = sampleBase();
+  const queue = loadOrder();
+  // Muutama rinnakkain, keskeltä koskettimistoa ulospäin.
+  const worker = async () => {
+    while (queue.length) {
+      const m = queue.shift();
+      try {
+        buffers.set(m, await decode(await fetchSample(base + nearestSample(m).file)));
+      } catch (e) {
+        return; // verkko poikki tai tiedostoa ei ole: syntetisaattori hoitaa loput
+      }
+    }
+  };
+  for (let i = 0; i < 4; i++) worker();
+}
+
+/** Montako näytettä on valmiina (testejä ja kehitystä varten). */
+export function samplesReady() { return buffers.size; }
+
+function sampleVoice(m, vel, t) {
+  const s = nearestSample(m);
+  const buf = buffers.get(s.midi);
+  if (!buf) return null;
+  const c = ctx;
+  const { gain, cutoff } = velocityShape(vel);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = s.rate;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(18000, cutoff);
+  const g = c.createGain();
+  g.gain.setValueAtTime(gain, t);
+  src.connect(lp);
+  lp.connect(g);
+  g.connect(master);
+  src.start(t);
+  return { g, src, c, sample: true };
 }
 
 // iOS vaatii että ääni avataan käyttäjän eleellä.
@@ -31,6 +109,10 @@ function voice(m, vel, when) {
   const c = ensure();
   if (!c) return null;
   const t = when ?? c.currentTime;
+  return sampleVoice(m, vel, t) || synthVoice(c, m, vel, t);
+}
+
+function synthVoice(c, m, vel, t) {
   const f = freq(m);
   const g = c.createGain();
   const lp = c.createBiquadFilter();
@@ -67,6 +149,12 @@ function release(v, when) {
   const t = when ?? v.c.currentTime;
   try {
     v.g.gain.cancelScheduledValues(t);
+    if (v.sample) {
+      // Vaimennin laskeutuu kieleen: nopea mutta pehmeä hiljeneminen.
+      v.g.gain.setTargetAtTime(0.0001, t, 0.09);
+      v.src.stop(t + 0.8);
+      return;
+    }
     v.g.gain.setTargetAtTime(0.0001, t, 0.06);
     v.o1.stop(t + 0.4);
     v.o2.stop(t + 0.4);

@@ -7,6 +7,7 @@ import { createTrainers } from './trainers.js';
 import * as songs from './songs.js';
 import * as store from './storage.js';
 import { getTheme, setTheme } from './theme.js';
+import { createPlanView } from './planview.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -64,6 +65,7 @@ function setView(v) {
   if (v === 'songs') { if (practiceOpenId) { showPractice(); practice.resume(); } else showSongs(); }
   else practice.pause();
   if (v === 'progress') { renderProgress(); }
+  if (v === 'plan') plan.render();
   if (v === 'train') trainers.activate(); else trainers.deactivate();
   $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) || (v === 'train' && trainers.wantsKeyboard()) ? '' : 'none';
 }
@@ -265,6 +267,8 @@ themeEl.value = getTheme();
 themeEl.addEventListener('change', () => setTheme(themeEl.value));
 
 songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
+const plan = createPlanView({ setView, openSong });
+
 initMidi();
 updateToday();
 setInterval(updateToday, 30000);

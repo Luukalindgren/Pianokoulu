@@ -61,6 +61,11 @@ test('yksiviivastoinen osa: nimi, tempo, tahtilaji, sävellaji, nuottiarvot', ()
   assert.ok(close(song.notes[3].t, 3.5));
   assert.deepEqual(song.bars.map((b) => Math.round(b * 1000) / 1000), [0, 3, 6]);
   assert.ok(close(song.duration, 4));
+  // nuottikuvaa varten: iskut, tahdit iskuina, tempokartta ja sävellaji
+  assert.equal(song.sf, -1);
+  assert.deepEqual(song.notes.map((n) => [n.b, n.bd]), [[0, 2], [2, 1], [3, 0.5], [3.5, 0.5]]);
+  assert.deepEqual(song.barsB, [0, 3, 6]);
+  assert.deepEqual(song.tmap, [{ b: 0, t: 0, spb: 1 }]);
 });
 
 test('pianon kaksi viivastoa jaetaan käsiksi, backup ja sointu toimivat', () => {
