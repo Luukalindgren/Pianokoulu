@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EAR_LEVELS, intervalName, makeQuestion, isCorrect, describe, statKey } from '../js/ear.js';
+import { EAR_LEVELS, CHORD_QUALITIES, intervalName, makeQuestion, isCorrect, describe, statKey, isChordAnswer, chordStep, melodyStep } from '../js/ear.js';
 import { isWhite } from '../js/music.js';
 
 // Toistettava satunnaislukugeneraattori
@@ -72,4 +72,70 @@ test('kuvaus ja tilastoavain', () => {
   const iv = { notes: [62, 59], target: 59, semis: -3 };
   assert.equal(describe(iv), 'pieni terssi alas (D → H)');
   assert.equal(statKey(iv), 'pieni terssi');
+});
+
+test('sointutasot: laadut, alue ja rakenne', () => {
+  const rnd = seeded(4);
+  for (const L of EAR_LEVELS.filter((l) => l.kind === 'chord')) {
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
+      const q = makeQuestion(L, rnd);
+      assert.equal(q.kind, 'chord');
+      assert.ok(L.qualities.includes(q.quality));
+      seen.add(q.quality);
+      assert.equal(q.target, q.notes[0]);
+      assert.deepEqual(q.notes.map((n) => n - q.target), CHORD_QUALITIES[q.quality]);
+      for (const n of q.notes) assert.ok(n >= 48 && n <= 72, `${n} alueen ulkopuolella`);
+    }
+    assert.equal(seen.size, L.qualities.length);
+  }
+});
+
+test('soinnun laatu napista ja soittamalla', () => {
+  const q = { kind: 'chord', notes: [62, 65, 69], target: 62, quality: 'molli' }; // Dm
+  assert.ok(isChordAnswer(q, 'molli'));
+  assert.ok(!isChordAnswer(q, 'duuri'));
+  const found = new Set();
+  assert.equal(chordStep(q, found, 50), 'more'); // D3: oktaavilla ei väliä
+  assert.equal(chordStep(q, found, 66), 'wrong'); // Fis ei kuulu Dm:ään
+  assert.equal(chordStep(q, found, 77), 'more'); // F5
+  assert.equal(chordStep(q, found, 62), 'more'); // sama sävelluokka uudelleen
+  assert.equal(chordStep(q, found, 57), 'done'); // A3
+  assert.equal(describe(q), 'Dm (molli)');
+  assert.equal(statKey(q), 'molli');
+  const d7 = { kind: 'chord', notes: [55, 59, 62, 65], target: 55, quality: 'dominanttiseptimi' };
+  assert.equal(describe(d7), 'G7 (dominanttiseptimi)');
+  const f = new Set();
+  for (const n of [55, 59, 62]) assert.equal(chordStep(d7, f, n), 'more');
+  assert.equal(chordStep(d7, f, 65), 'done');
+});
+
+test('melodiasanelu: pituus, sävellaji ja askeleet', () => {
+  const rnd = seeded(5);
+  const L = EAR_LEVELS.find((l) => l.kind === 'melody');
+  const lens = new Set();
+  for (let i = 0; i < 300; i++) {
+    const q = makeQuestion(L, rnd);
+    assert.equal(q.kind, 'melody');
+    assert.ok(q.notes.length >= L.min && q.notes.length <= L.max);
+    lens.add(q.notes.length);
+    assert.equal(q.target, q.notes[q.notes.length - 1]);
+    for (const n of q.notes) assert.ok(isWhite(n) && n >= L.lo && n <= L.hi);
+    for (let k = 1; k < q.notes.length; k++) {
+      const d = Math.abs(q.notes[k] - q.notes[k - 1]);
+      assert.ok(d > 0 && d <= 6, `liian iso hyppy ${d}`); // enintään kvartti (F–H tritonus)
+    }
+  }
+  assert.equal(lens.size, L.max - L.min + 1);
+});
+
+test('melodiasanelun tarkistus nuotti kerrallaan', () => {
+  const q = { kind: 'melody', notes: [60, 62, 64], target: 64 };
+  assert.equal(melodyStep(q, 0, 60, false), 'more');
+  assert.equal(melodyStep(q, 1, 64, false), 'wrong');
+  assert.equal(melodyStep(q, 1, 74, false), 'wrong');
+  assert.equal(melodyStep(q, 1, 74, true), 'more');
+  assert.equal(melodyStep(q, 2, 64, false), 'done');
+  assert.equal(describe(q), 'C D E');
+  assert.equal(statKey(q), 'melodia, 3 nuottia');
 });

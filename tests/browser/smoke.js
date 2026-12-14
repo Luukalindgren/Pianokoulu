@@ -182,6 +182,13 @@ try {
     await sleep(500);
     await page.click('#sMode button[data-v=tempo]');
     await page.click('#sView button[data-v=staff]');
+    // Helpotettu versio
+    await page.$eval('#sVersion button[data-v="3"]', (e) => e.click());
+    await sleep(150);
+    assert.match(await page.$eval('#sMeta', (e) => e.textContent), /Vain melodia/);
+    await page.$eval('#sVersion button[data-v="0"]', (e) => e.click());
+    await sleep(150);
+    assert.doesNotMatch(await page.$eval('#sMeta', (e) => e.textContent), /Vain melodia/);
     // Esisyke: tempotilassa ensin laskenta 1-2-3-4
     assert.equal(await page.$eval('#sCountIn', (e) => e.checked), true);
     await page.click('#sPlay');
@@ -272,6 +279,23 @@ try {
     await sleep(50);
     const fb = await page.$eval('#eFeedback', (e) => e.textContent.trim());
     assert.ok(fb.length > 1, 'palaute puuttuu');
+    // Sointujen laatu: napit ja soittaminen
+    await page.click('#eLevels button:nth-child(8)');
+    await sleep(50);
+    assert.match(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /^[A-H][a-z]* \+ \?$/);
+    assert.equal(await page.$$eval('#eChoices button', (e) => e.length), 5);
+    await page.click('#eChoices button');
+    await sleep(50);
+    assert.ok((await page.$eval('#eFeedback', (e) => e.textContent.trim())).length > 1, 'sointupalaute puuttuu');
+    // Melodiasanelu
+    await page.click('#eLevels button:nth-child(9)');
+    await sleep(50);
+    assert.equal(await page.$eval('#eChoices', (e) => getComputedStyle(e).display), 'none');
+    const mel = await page.$eval('#ePrompt', (e) => e.firstChild.textContent);
+    assert.match(mel, /^[A-H]\d( · \?){2,5}$/);
+    await page.click('#eSkip');
+    await sleep(50);
+    assert.doesNotMatch(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /\?/);
     await page.click('#eLevels button:nth-child(1)');
   });
 
