@@ -5,6 +5,8 @@ import { readMusicXml, musicXmlToSong } from './musicxml.js';
 import * as store from './storage.js';
 import * as db from './db.js';
 import { CLASSICS, classicSub, classicMidi } from './classics.js';
+import { techniqueSong } from './technique.js';
+import { accompSong } from './accomp.js';
 
 // Sormitukset (FR, FL) ovat numeroita nuottien järjestyksessä (1 = peukalo … 5 = pikkusormi).
 // Merkintä: "C4" = yksi isku, "C4/2" = kaksi iskua, "C4+E4/2" = sointu, "r/1" = tauko. "|" on vain luettavuutta varten.
@@ -149,6 +151,12 @@ export function saveFinger(id, index, finger) {
 }
 
 async function loadRaw(id) {
+  if (id.startsWith('t:') || id.startsWith('c:')) { // tekniikkaharjoitus tai säestyskuvio
+    const s = id.startsWith('t:') ? techniqueSong(id) : accompSong(id);
+    if (!s) throw new Error('Tuntematon harjoitus.');
+    s.id = id;
+    return s;
+  }
   const b = BUILTIN.find((x) => x.id === id);
   if (b) { const s = buildBuiltin(b); s.id = id; return s; }
   const classic = classicMidi(id);

@@ -226,13 +226,15 @@
     </div>
   </section>
 
-  <!-- ============ RYTMI JA KORVAKUULO ============ -->
+  <!-- ============ RYTMI, KORVAKUULO JA TEKNIIKKA ============ -->
   <section class="view grid2" id="view-train">
     <div class="col">
       <div class="card">
         <div class="seg modes" id="tKind">
           <button data-kind="rhythm">Rytmi</button>
           <button data-kind="ear">Korvakuulo</button>
+          <button data-kind="tech">Tekniikka</button>
+          <button data-kind="chords">Sointumerkit</button>
         </div>
 
         <div id="rBox">
@@ -257,6 +259,35 @@
             <button id="eSkip">Näytä vastaus</button>
           </div>
         </div>
+
+        <div id="tBox">
+          <div class="help">Asteikot, murtosoinnut ja kadenssit kaikissa sävellajeissa vakiosormituksin. Harjoitus avautuu kappalenäkymään: aloita Odota-tilassa, siirry Tempo-tilaan ja laita "Nosta tempoa kun menee hyvin" päälle. Paras tempo kirjautuu sävellajeittain.</div>
+          <div class="techopts">
+            <div class="seg" id="tType"><button data-v="scale">Asteikko</button><button data-v="arp">Murtosointu</button><button data-v="cad">Kadenssi</button></div>
+            <div class="seg" id="tMode"><button data-v="maj">Duuri</button><button data-v="min">Molli</button></div>
+            <div class="seg" id="tHands"><button data-v="R">Oikea</button><button data-v="L">Vasen</button><button data-v="RL">Molemmat</button></div>
+            <div class="seg" id="tOct"><button data-v="1">1 oktaavi</button><button data-v="2">2 oktaavia</button></div>
+          </div>
+          <div class="namebtns words show techkeys" id="tKeys"></div>
+          <div class="rbtns"><button class="primary" id="tStart">Harjoittele</button></div>
+        </div>
+
+        <div id="cBox">
+          <div class="help">Soita jokaisen tahdin sointu metronomin tahdissa: sointuna tai murrettuna, millä kädellä ja missä oktaavissa tahansa. Arvio tulee tahdeittain. Ensin yksi tahti esilaskua.</div>
+          <div class="techopts">
+            <select id="cProg" aria-label="Sointukierto"></select>
+            <select id="cKey" aria-label="Sävellaji"></select>
+          </div>
+          <div class="techopts" id="cCustomRow"><input type="text" id="cCustom" placeholder="Oma kierto, esim. C G Am F" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <div class="cchart" id="cChart"></div>
+          <div class="feedback" id="cFeedback">&nbsp;</div>
+          <div class="rbtns"><button class="primary" id="cStart">Aloita</button></div>
+          <div class="techopts">
+            <div class="seg" id="cPattern"><button data-v="block">Sointu</button><button data-v="half">Puolinuotit</button><button data-v="broken">Murtosointu</button><button data-v="alberti">Alberti</button></div>
+            <div class="seg" id="cHands"><button data-v="L">Vasen</button><button data-v="R">Oikea</button><button data-v="RL">Molemmat</button></div>
+          </div>
+          <div class="rbtns"><button id="cOpen">Harjoittele säestyskuviota</button></div>
+        </div>
       </div>
     </div>
 
@@ -279,6 +310,22 @@
         <div class="levels" id="eLevels"></div>
         <label class="row">Oktaavilla ei väliä (nuotit, melodia)
           <span class="switch"><input type="checkbox" id="eAnyOct"><span></span></span></label>
+      </div>
+      <div class="card panel" id="tSide">
+        <h2>Paras tempo</h2>
+        <p class="note" id="tBestNote"></p>
+        <ul class="slow" id="tBest"></ul>
+      </div>
+      <div class="card panel" id="cSide">
+        <h2>Sointumerkit</h2>
+        <div class="optgroup">
+          <span class="lab">Tempo <b id="cBpmVal">80</b> lyöntiä/min</span>
+          <input type="range" id="cBpm" min="40" max="140" step="5" value="80">
+        </div>
+        <label class="row">Soita sointu mukana
+          <span class="switch"><input type="checkbox" id="cPlay"><span></span></span></label>
+        <p class="note">Säestyskuvio avautuu kappalenäkymään, jossa toimivat nuottikuva, putoavat nuotit, Odota-tila ja tempon nosto. Molemmat kädet: oikea soittaa kuvion, vasen bassosävelen.</p>
+        <div class="summary rsum" id="cSummary"></div>
       </div>
       <div class="card panel" id="eStatsCard">
         <h2>Tämä kerta</h2>

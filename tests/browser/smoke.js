@@ -299,6 +299,61 @@ try {
     await page.click('#eLevels button:nth-child(1)');
   });
 
+  await step('tekniikkatreeni: asteikko kappalenäkymään', async () => {
+    await page.click('nav.tabs button[data-view=train]');
+    await page.click('#tKind button[data-kind=tech]');
+    assert.equal(await page.$eval('#kbdock', (e) => e.style.display), 'none');
+    assert.equal(await page.$$eval('#tKeys button', (e) => e.length), 12);
+    await page.click('#tType button[data-v=scale]');
+    await page.click('#tMode button[data-v=maj]');
+    await page.click('#tHands button[data-v=RL]');
+    await page.click('#tOct button[data-v="2"]');
+    await page.click('#tKeys button:nth-child(8)'); // G
+    assert.match(await page.$eval('#tStart', (e) => e.textContent), /G-duuri asteikko · 2 okt\. · molemmat kädet/);
+    await page.click('#tType button[data-v=cad]');
+    assert.equal(await page.$eval('#tOct', (e) => e.style.display), 'none');
+    await page.click('#tType button[data-v=scale]');
+    await page.click('#tStart');
+    await sleep(400);
+    assert.match(await page.$eval('#sTitle', (e) => e.textContent), /^G-duuri asteikko/);
+    assert.match(await page.$eval('#sMeta', (e) => e.textContent), /^G-duuri/);
+    assert.ok(await page.$eval('#view-songs', (e) => e.classList.contains('show')));
+    await page.click('#sMode button[data-v=wait]');
+    await page.keyboard.press('z'); // oktaavi alas
+    await page.keyboard.press('g'); // G3 (oikean käden aloitus)
+    await page.keyboard.press('x');
+    await sleep(200);
+    assert.match(await page.$eval('#sInfo', (e) => e.textContent), /oikein 1/);
+    await page.click('#sBack');
+  });
+
+  await step('sointumerkit: kierto, arviointi ja säestyskuvio', async () => {
+    await page.click('nav.tabs button[data-view=train]');
+    await page.click('#tKind button[data-kind=chords]');
+    assert.notEqual(await page.$eval('#kbdock', (e) => e.style.display), 'none');
+    assert.equal(await page.$$eval('#cChart .cbar', (e) => e.map((x) => x.firstChild.textContent).join(' ')), 'C G Am F');
+    await page.select('#cKey', '7');
+    assert.equal(await page.$$eval('#cChart .cbar', (e) => e.map((x) => x.firstChild.textContent).join(' ')), 'G D Em C');
+    await page.select('#cProg', 'oma');
+    await page.$eval('#cCustom', (e) => { e.value = 'C F'; e.dispatchEvent(new Event('input')); });
+    assert.equal(await page.$$eval('#cChart .cbar', (e) => e.length), 2);
+    await page.$eval('#cBpm', (e) => { e.value = 140; e.dispatchEvent(new Event('input')); });
+    await page.click('#cStart');
+    await sleep(1950); // esilasku 4 × 0,43 s
+    for (const k of 'adg') await page.keyboard.press(k); // C-duuri ensimmäiseen tahtiin
+    for (let i = 0; i < 40 && !(await page.$eval('#cSummary', (e) => e.textContent)); i++) await sleep(100);
+    assert.match(await page.$eval('#cSummary', (e) => e.textContent), /1\/2 tahtia oikein/);
+    assert.equal(await page.$$eval('#cChart .cbar.ok', (e) => e.length), 1);
+    await page.click('#cPattern button[data-v=alberti]');
+    await page.click('#cHands button[data-v=L]');
+    await page.click('#cOpen');
+    await sleep(400);
+    assert.match(await page.$eval('#sTitle', (e) => e.textContent), /^C – F · Alberti-basso · vasen käsi/);
+    await page.click('#sBack');
+    await page.click('nav.tabs button[data-view=train]');
+    await page.select('#cProg', 'pop');
+  });
+
   await step('tumma teema', async () => {
     await page.click('nav.tabs button[data-view=drill]');
     await page.select('#themeSel', 'dark');

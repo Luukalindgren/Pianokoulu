@@ -117,7 +117,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const [num, den] = song.timeSig.split('/').map(Number);
     const beatGroup = den === 8 && num % 3 === 0 ? 1.5 : 1;
     for (const staff of ['G', 'F']) {
-      const notes = S.notes.filter((n) => n.staff === staff).map((n) => ({ m: n.m, b: n.b, bd: n.bd, ref: n }));
+      const notes = S.notes.filter((n) => n.staff === staff).map((n) => ({ m: n.m, b: n.b, bd: n.bd, letter: n.letter, ref: n }));
       const ev = layoutStaff(notes, song.barsB, { sf: song.sf, bottomDia: BOTTOM_DIA[staff], beatGroup });
       for (const e of ev) { e.t = beatToSec(song.tmap, e.b); e.tEnd = beatToSec(song.tmap, e.b + e.len); }
       S.events[staff] = ev;
@@ -946,7 +946,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const id = song.id;
     versionSeg(String(S.version));
     $('sTitle').textContent = song.title;
-    $('sMeta').textContent = `${keyName(song.sf)} · ${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia` + (S.version ? ` · ${VERSIONS[S.version].name}` : '');
+    $('sMeta').textContent = `${song.keyLabel || keyName(song.sf)} · ${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia` + (S.version ? ` · ${VERSIONS[S.version].name}` : '');
     tempoEl.value = 100;
     tempoEl.dispatchEvent(new Event('input'));
     loopEl.checked = false;
