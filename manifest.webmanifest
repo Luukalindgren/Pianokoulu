@@ -1,0 +1,9 @@
+{
+  "name": "Pianokoulu",
+  "short_name": "Pianokoulu",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3efe8",
+  "theme_color": "#f3efe8",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

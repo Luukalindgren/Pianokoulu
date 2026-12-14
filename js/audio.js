@@ -1,0 +1,111 @@
+// Yksinkertainen pianomainen syntetisaattori Web Audiolla.
+// Käytetään ruudun koskettimille, tietokoneen näppäimille ja kappaleiden säestykselle.
+// MIDI-pianolta tulevia nuotteja ei soiteta (piano soi itse).
+import { freq } from './music.js';
+
+let ctx = null;
+let master = null;
+const held = new Map(); // midi -> voice
+
+function ensure() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.5;
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(comp);
+    comp.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+// iOS vaatii että ääni avataan käyttäjän eleellä.
+['pointerdown', 'keydown', 'touchend'].forEach((ev) =>
+  document.addEventListener(ev, () => { ensure(); }, { once: false, passive: true })
+);
+
+function voice(m, vel, when) {
+  const c = ensure();
+  if (!c) return null;
+  const t = when ?? c.currentTime;
+  const f = freq(m);
+  const g = c.createGain();
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(12000, f * 8);
+  const o1 = c.createOscillator();
+  o1.type = 'triangle';
+  o1.frequency.value = f;
+  const o2 = c.createOscillator();
+  o2.type = 'sine';
+  o2.frequency.value = f * 2;
+  const g2 = c.createGain();
+  g2.gain.value = 0.25;
+  o1.connect(lp);
+  o2.connect(g2);
+  g2.connect(lp);
+  lp.connect(g);
+  g.connect(master);
+  const peak = 0.12 + 0.3 * (vel / 127);
+  const decay = Math.max(0.8, 3.2 - (m - 48) * 0.03);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(peak * 0.35, t + 0.25);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+  o1.start(t);
+  o2.start(t);
+  o1.stop(t + decay + 0.05);
+  o2.stop(t + decay + 0.05);
+  return { g, o1, o2, c };
+}
+
+function release(v, when) {
+  if (!v) return;
+  const t = when ?? v.c.currentTime;
+  try {
+    v.g.gain.cancelScheduledValues(t);
+    v.g.gain.setTargetAtTime(0.0001, t, 0.06);
+    v.o1.stop(t + 0.4);
+    v.o2.stop(t + 0.4);
+  } catch (e) { /* jo pysäytetty */ }
+}
+
+export function noteOn(m, vel = 90) {
+  noteOff(m);
+  held.set(m, voice(m, vel));
+}
+
+export function noteOff(m) {
+  const v = held.get(m);
+  if (v) { release(v); held.delete(m); }
+}
+
+/** Soita nuotti tietyn keston ajan (sekunteina). */
+export function play(m, dur, vel = 80) {
+  const v = voice(m, vel);
+  if (!v) return;
+  release(v, v.c.currentTime + Math.max(0.08, dur));
+}
+
+export function click(accent) {
+  const c = ensure();
+  if (!c) return;
+  const t = c.currentTime;
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.frequency.value = accent ? 1500 : 1000;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.25, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g);
+  g.connect(master);
+  o.start(t);
+  o.stop(t + 0.08);
+}
+
+export function allOff() {
+  for (const m of [...held.keys()]) noteOff(m);
+}

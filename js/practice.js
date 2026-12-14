@@ -1,0 +1,627 @@
+// Kappaleharjoittelu. Tilat:
+//   wait   – kappale etenee ja pysähtyy jokaiseen nuottiin/sointuun kunnes soitat sen
+//   tempo  – kappale etenee valitulla tempolla, osumat ja ohitukset lasketaan
+//   listen – kuuntele kappale ja katso koskettimia
+// Näkymät: staff (nuotit isolla nuottiviivastolla) ja fall (putoavat nuotit koskettimiston yllä).
+import { G_CLEF, F_CLEF } from './clefs.js';
+import { isWhite, name, diaOf, BOTTOM_DIA } from './music.js';
+import { onInput } from './input.js';
+import * as audio from './audio.js';
+import * as store from './storage.js';
+import * as songs from './songs.js';
+
+const $ = (id) => document.getElementById(id);
+const COL = {
+  ink: '#1d1b19', paper: '#fffdf8', grey: '#bdb6ab', ok: '#1f8a4c', bad: '#c2372b', accent: '#2f5d8a',
+  R: '#3b74b8', L: '#c9822a',
+};
+const HAND_LABEL = { R: 'Oikea käsi', L: 'Vasen käsi', S: 'Jaa keski-C:stä', X: 'Ei mukana' };
+
+export function createPractice({ keyboard, onPractice, showLibrary }) {
+  const staffCv = $('sStaff');
+  const fallCv = $('fall');
+  const sctx = staffCv.getContext('2d');
+  const fctx = fallCv.getContext('2d');
+  const clefG = new Path2D(G_CLEF);
+  const clefF = new Path2D(F_CLEF);
+
+  const S = {
+    active: false,
+    song: null,
+    notes: [],
+    steps: [],
+    mode: store.load('songMode', 'wait'),
+    hands: store.load('songHands', 'B'),
+    view: store.load('songView', 'staff'),
+    tempo: 1,
+    zoom: store.load('songZoom', 1),
+    accomp: store.load('songAccomp', true),
+    keysHint: store.load('songKeysHint', true),
+    names: store.load('songNames', false),
+    metro: store.load('songMetro', false),
+    autoTempo: store.load('songAutoTempo', false),
+    time: 0,
+    playing: false,
+    last: 0,
+    ptr: 0,
+    judge: 0,
+    stepIdx: 0,
+    loopA: 1,
+    loopB: 1,
+    loop: false,
+    stats: { hit: 0, miss: 0, wrong: 0 },
+    maxD: 1,
+    raf: 0,
+    sounding: new Map(),
+  };
+
+  // ---------- Kappaleen valmistelu ----------
+  function handOf(n) {
+    const h = S.song.parts[n.part]?.hand || 'R';
+    if (h === 'X') return null;
+    if (h === 'S') return n.m >= 60 ? 'R' : 'L';
+    return h;
+  }
+
+  function prepare() {
+    const want = S.hands === 'B' ? ['R', 'L'] : [S.hands];
+    S.notes = [];
+    S.maxD = 0.5;
+    for (const n of S.song.notes) {
+      const hand = handOf(n);
+      if (!hand) continue;
+      let staff = hand === 'R' ? 'G' : 'F';
+      if (hand === 'R' && n.m < 53) staff = 'F';
+      if (hand === 'L' && n.m > 67) staff = 'G';
+      S.notes.push({ ...n, hand, staff, active: S.mode !== 'listen' && want.includes(hand), st: 0 });
+      S.maxD = Math.max(S.maxD, n.d);
+    }
+    // Askeleet odotustilaan: yhtä aikaa alkavat aktiiviset nuotit yhdeksi soinnuksi
+    S.steps = [];
+    let cur = null;
+    for (const n of S.notes) {
+      if (!n.active) continue;
+      if (cur && n.t - cur.t < 0.045) cur.notes.push(n);
+      else { cur = { t: n.t, notes: [n] }; S.steps.push(cur); }
+    }
+    let lo = 127, hi = 0;
+    for (const n of S.notes) { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); }
+    if (lo > hi) { lo = 48; hi = 72; }
+    keyboard.setRange(Math.min(lo, 60), Math.max(hi, 60), 60);
+  }
+
+  function barCount() { return Math.max(1, S.song.bars.filter((b) => b < S.song.duration - 0.01).length); }
+  function loopStart() { return S.loop ? S.song.bars[S.loopA - 1] ?? 0 : 0; }
+  function loopEnd() {
+    if (!S.loop) return S.song.duration;
+    return S.song.bars[S.loopB] ?? S.song.duration;
+  }
+
+  function lowerBound(t) {
+    let lo = 0, hi = S.notes.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (S.notes[mid].t < t) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+
+  /** Siirry alkuun (tai silmukan alkuun) ja nollaa tulokset. */
+  function reset(keepPlaying = false) {
+    const a = loopStart(), b = loopEnd();
+    for (const n of S.notes) if (n.t >= a - 0.001 && n.t < b) n.st = 0;
+    // Tempotilassa yhden tahdin esilaskenta
+    S.time = a - (S.mode === 'tempo' ? beatSec() * beatsPerBar() : S.mode === 'wait' ? 0.6 : 1.0);
+    S.ptr = lowerBound(S.time);
+    S.judge = lowerBound(a - 0.001);
+    S.stepIdx = S.steps.findIndex((s) => s.t >= a - 0.001);
+    if (S.stepIdx < 0) S.stepIdx = S.steps.length;
+    S.stats = { hit: 0, miss: 0, wrong: 0 };
+    S.playing = keepPlaying;
+    audio.allOff();
+    $('sSummary').classList.remove('show');
+    updatePlayBtn();
+    updateInfo();
+  }
+
+  // ---------- Silmukka ----------
+  function frame(now) {
+    S.raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - (S.last || now)) / 1000);
+    S.last = now;
+    if (S.playing) advance(dt);
+    updateMarks();
+    if (S.view === 'staff') drawStaff(); else drawFall();
+  }
+
+  function beatSec() { return 60 / (S.song.bpm || 120); }
+  function beatsPerBar() { return parseInt(S.song.timeSig, 10) || 4; }
+
+  function advance(dt) {
+    const prev = S.time;
+    let nt = S.time + dt * S.tempo;
+    const end = loopEnd();
+    if (S.mode === 'wait') {
+      const step = S.steps[S.stepIdx];
+      if (step && step.t < end && nt > step.t) nt = step.t;
+    }
+    S.time = nt;
+
+    // Esilaskenta ja metronomi
+    if (S.mode !== 'wait' || S.metro) {
+      const b = beatSec();
+      const bi = Math.floor((S.time + 1e-6) / b), bp = Math.floor((prev + 1e-6) / b);
+      if (bi !== bp && (S.metro || (S.mode === 'tempo' && S.time < loopStart()))) {
+        const n = beatsPerBar();
+        audio.click(((bi % n) + n) % n === 0);
+      }
+    }
+
+    // Säestys ja kuuntelu
+    while (S.ptr < S.notes.length && S.notes[S.ptr].t <= S.time) {
+      const n = S.notes[S.ptr++];
+      if (n.t < end && (S.mode === 'listen' || (!n.active && S.accomp))) {
+        audio.play(n.m, n.d / S.tempo, n.v);
+        if (S.mode === 'listen') S.sounding.set(n, n.t + n.d);
+      }
+    }
+
+    // Tempotila: ohitetut nuotit
+    if (S.mode === 'tempo') {
+      const w = win();
+      while (S.judge < S.notes.length && S.notes[S.judge].t < S.time - w) {
+        const n = S.notes[S.judge++];
+        if (n.active && n.st === 0 && n.t < end) { n.st = 2; S.stats.miss++; }
+      }
+    }
+
+    const stepsDone = S.mode !== 'wait' || !S.steps[S.stepIdx] || S.steps[S.stepIdx].t >= end;
+    if (S.time >= end + 0.3 && stepsDone) {
+      if (S.loop) {
+        const acc = finish(true);
+        // Automaattinen tempon nosto: hyvin mennyt kierros nostaa tempoa 5 %
+        if (S.autoTempo && S.mode === 'tempo' && acc >= 90 && S.tempo < 1.5) {
+          tempoEl.value = Math.min(150, Math.round(S.tempo * 100) + 5);
+          tempoEl.dispatchEvent(new Event('input'));
+          flashMsg(`${acc} %, tempo nousi: ${tempoEl.value} %`);
+        } else if (S.mode !== 'listen') flashMsg(`Kierros: ${acc} %`);
+        reset(true);
+      }
+      else finish(false);
+    }
+    updateInfo();
+  }
+
+  const win = () => Math.max(0.12, 0.22 * S.tempo);
+
+  function updateMarks() {
+    if (!S.active) return;
+    const set = new Set();
+    if (S.mode === 'listen') {
+      for (const [n, endT] of S.sounding) { if (S.time < endT && S.playing) set.add(n.m); else S.sounding.delete(n); }
+    } else if (S.keysHint) {
+      if (S.mode === 'wait') {
+        const step = S.steps[S.stepIdx];
+        if (step && step.t - S.time < 1.5) for (const n of step.notes) if (n.st === 0) set.add(n.m);
+      } else {
+        for (let i = S.judge; i < S.notes.length && S.notes[i].t < S.time + 0.5 * S.tempo; i++) {
+          const n = S.notes[i];
+          if (n.active && n.st === 0) set.add(n.m);
+        }
+      }
+    }
+    keyboard.setMarks(set);
+  }
+
+  // ---------- Syöte ----------
+  onInput((ev) => {
+    if (!S.active || ev.type !== 'on' || !S.song || S.mode === 'listen') return;
+    onPractice();
+    const m = ev.note;
+    if (S.mode === 'wait') {
+      if (!S.playing) { S.playing = true; S.last = 0; updatePlayBtn(); }
+      const step = S.steps[S.stepIdx];
+      if (!step) return;
+      const hits = step.notes.filter((n) => n.m === m && n.st === 0);
+      if (hits.length) {
+        hits.forEach((n) => { n.st = 1; });
+        S.stats.hit += hits.length;
+        keyboard.flash(m, 'ok', 300);
+        if (step.notes.every((n) => n.st === 1)) S.stepIdx++;
+      } else if (!step.notes.some((n) => n.m === m)) {
+        S.stats.wrong++;
+        keyboard.flash(m, 'bad');
+      }
+    } else if (S.playing) {
+      const w = win();
+      let best = null;
+      for (let i = Math.max(0, S.judge - 20); i < S.notes.length && S.notes[i].t <= S.time + w; i++) {
+        const n = S.notes[i];
+        if (n.active && n.st === 0 && n.m === m && Math.abs(n.t - S.time) <= w) { best = n; break; }
+      }
+      if (best) { best.st = 1; S.stats.hit++; keyboard.flash(m, 'ok', 300); }
+      else { S.stats.wrong++; keyboard.flash(m, 'bad'); }
+    }
+    updateInfo();
+  });
+
+  // ---------- Tulokset ----------
+  function accuracy() {
+    const { hit, miss, wrong } = S.stats;
+    const total = S.mode === 'tempo' ? hit + miss + wrong * 0.5 : hit + wrong;
+    return total ? Math.round((hit / total) * 100) : 0;
+  }
+
+  function finish(looping) {
+    if (S.mode === 'listen') { if (!looping) { S.playing = false; updatePlayBtn(); } return 0; }
+    const acc = accuracy();
+    const id = S.song.id;
+    const best = store.load('songBest', {});
+    const key = id + ':' + S.mode;
+    const prev = best[key];
+    const isBest = !prev || acc > prev.acc || (acc === prev.acc && S.tempo > prev.tempo);
+    if (isBest && S.stats.hit > 0) { best[key] = { acc, tempo: S.tempo, d: store.today() }; store.save('songBest', best); }
+    const log = store.load('songLog', []);
+    log.push({ id, title: S.song.title, mode: S.mode, acc, tempo: S.tempo, d: store.today(), part: S.loop ? `${S.loopA}–${S.loopB}` : '' });
+    store.save('songLog', log.slice(-300));
+    if (!looping) {
+      S.playing = false;
+      updatePlayBtn();
+      const { hit, miss, wrong } = S.stats;
+      const sum = $('sSummary');
+      let text = S.mode === 'wait'
+        ? `Valmis! ${hit} nuottia oikein, ${wrong} väärää painallusta. Tarkkuus ${acc} %.`
+        : `Valmis! Osuit ${hit} nuottiin, ohitit ${miss}, vääriä ${wrong}. Tarkkuus ${acc} %.`;
+      if (isBest && prev) text += ' Uusi ennätys!';
+      if (acc >= 95 && S.tempo < 1) text += ' Kokeile seuraavaksi nopeampaa tempoa.';
+      else if (acc < 70) text += ' Hidasta tempoa tai harjoittele lyhyempi pätkä silmukalla.';
+      sum.textContent = text;
+      sum.classList.add('show');
+    }
+    return acc;
+  }
+
+  let msgTimer;
+  function flashMsg(text) {
+    const sum = $('sSummary');
+    sum.textContent = text;
+    sum.classList.add('show');
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => sum.classList.remove('show'), 2500);
+  }
+
+  function updateInfo() {
+    if (!S.song) return;
+    const a = loopStart(), b = loopEnd();
+    const pr = Math.max(0, Math.min(1, (S.time - a) / Math.max(0.1, b - a)));
+    $('sProgress').style.width = (pr * 100).toFixed(1) + '%';
+    const bar = Math.max(1, S.song.bars.filter((x) => x <= S.time + 0.001).length);
+    let txt = `Tahti ${Math.min(bar, barCount())}/${barCount()}`;
+    if (S.mode !== 'listen') txt += ` · oikein ${S.stats.hit}` + (S.mode === 'tempo' ? ` · ohi ${S.stats.miss}` : '') + ` · väärät ${S.stats.wrong}`;
+    const best = store.load('songBest', {})[S.song.id + ':' + S.mode];
+    if (best && S.mode !== 'listen') txt += ` · ennätys ${best.acc} % (${Math.round(best.tempo * 100)} %)`;
+    $('sInfo').textContent = txt;
+  }
+
+  function updatePlayBtn() {
+    $('sPlay').textContent = S.playing ? 'Tauko' : (S.mode === 'wait' ? 'Aloita' : 'Soita');
+    $('sPlay').classList.toggle('primary', !S.playing);
+  }
+
+  // ---------- Piirto: nuottiviivasto ----------
+  function fitCanvas(cv, cssW, cssH) {
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
+      cv.width = Math.round(cssW * dpr);
+      cv.height = Math.round(cssH * dpr);
+      cv.style.height = cssH + 'px';
+    }
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return c;
+  }
+
+  function drawStaff() {
+    const W = staffCv.clientWidth;
+    if (!W) return;
+    const H = Math.max(220, Math.min(340, Math.round(window.innerHeight * 0.4)));
+    const c = fitCanvas(staffCv, W, H);
+    const k = H / 222;
+    const Y = (u) => (u - 20) * k; // näkymän yksiköt -> pikselit
+    const BOT = { G: 100, F: 200 };
+    const clefW = 42 * k;
+    const playX = Math.max(clefW + 30, W * 0.28);
+    const pps = 120 * k * S.zoom;
+    const xOf = (t) => playX + (t - S.time) * pps;
+
+    c.fillStyle = COL.paper;
+    c.fillRect(0, 0, W, H);
+
+    // tahtiviivat
+    c.strokeStyle = '#d9d3c9';
+    c.lineWidth = 1;
+    S.song.bars.forEach((b, i) => {
+      const x = xOf(b);
+      if (x < clefW || x > W) return;
+      c.beginPath(); c.moveTo(x, Y(60)); c.lineTo(x, Y(200)); c.stroke();
+      c.fillStyle = COL.grey;
+      c.font = `${10 * k}px -apple-system, sans-serif`;
+      c.fillText(String(i + 1), x + 3, Y(54));
+    });
+
+    // silmukan rajat
+    if (S.loop) {
+      c.fillStyle = 'rgba(47,93,138,0.06)';
+      const xa = Math.max(clefW, xOf(loopStart())), xb = Math.min(W, xOf(loopEnd()));
+      if (xb > xa) c.fillRect(xa, Y(50), xb - xa, Y(212) - Y(50));
+    }
+
+    // viivastot
+    c.strokeStyle = COL.ink;
+    c.lineWidth = Math.max(1, k);
+    for (const s of ['G', 'F']) for (let i = 0; i < 5; i++) {
+      const y = Y(BOT[s] - i * 10);
+      c.beginPath(); c.moveTo(4, y); c.lineTo(W - 4, y); c.stroke();
+    }
+
+    // nuotit
+    const t0 = S.time - playX / pps - S.maxD;
+    const t1 = S.time + (W - playX) / pps;
+    const step = S.mode === 'wait' ? S.steps[S.stepIdx] : null;
+    for (let i = lowerBound(t0); i < S.notes.length && S.notes[i].t <= t1; i++) {
+      const n = S.notes[i];
+      const x = xOf(n.t);
+      if (x + n.d * pps < clefW) continue;
+      const d = diaOf(n.m) - BOTTOM_DIA[n.staff];
+      const yb = BOT[n.staff];
+      const y = Y(yb - d * 5);
+      let col = n.active || S.mode === 'listen' ? COL.ink : COL.grey;
+      if (n.st === 1) col = COL.ok;
+      else if (n.st === 2) col = COL.bad;
+      else if (step && step.notes.includes(n)) col = COL.accent;
+      // kesto
+      c.fillStyle = col;
+      c.globalAlpha = 0.16;
+      c.fillRect(x, y - 2.5 * k, Math.max(0, n.d * pps - 2), 5 * k);
+      c.globalAlpha = 1;
+      // apuviivat
+      c.strokeStyle = COL.ink;
+      c.lineWidth = Math.max(1, 1.1 * k);
+      for (let s = -2; s >= d; s -= 2) { const ly = Y(yb - s * 5); c.beginPath(); c.moveTo(x - 10 * k, ly); c.lineTo(x + 10 * k, ly); c.stroke(); }
+      for (let s = 10; s <= d; s += 2) { const ly = Y(yb - s * 5); c.beginPath(); c.moveTo(x - 10 * k, ly); c.lineTo(x + 10 * k, ly); c.stroke(); }
+      // nuotinpää
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(x, y, 6.2 * k, 4.4 * k, -0.33, 0, Math.PI * 2);
+      c.fill();
+      if (!isWhite(n.m)) drawSharp(c, x - 14 * k, y, k, col);
+      if (S.names) {
+        c.font = `600 ${8.5 * k}px -apple-system, sans-serif`;
+        c.textAlign = 'center';
+        c.fillText(name(n.m), x, y + (d % 2 ? 13 : 14) * k * (d > 4 ? -1 : 1) + (d > 4 ? 0 : 0));
+        c.textAlign = 'left';
+      }
+    }
+
+    // avaimet vasemmalla
+    c.fillStyle = COL.paper;
+    c.fillRect(0, 0, clefW, H);
+    c.strokeStyle = COL.ink;
+    c.lineWidth = Math.max(1, k);
+    for (const s of ['G', 'F']) for (let i = 0; i < 5; i++) {
+      const y = Y(BOT[s] - i * 10);
+      c.beginPath(); c.moveTo(4, y); c.lineTo(clefW, y); c.stroke();
+    }
+    c.lineWidth = Math.max(1.4, 1.4 * k);
+    c.beginPath(); c.moveTo(4, Y(60)); c.lineTo(4, Y(200)); c.stroke();
+    c.fillStyle = COL.ink;
+    c.save(); c.translate(8 * k, Y(90)); c.scale(k, k); c.fill(clefG); c.restore();
+    c.save(); c.translate(8 * k, Y(170)); c.scale(k, k); c.fill(clefF); c.restore();
+
+    // soittokohta
+    c.strokeStyle = COL.accent;
+    c.globalAlpha = 0.5;
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(playX, Y(40)); c.lineTo(playX, Y(220)); c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  function drawSharp(c, x, y, k, col) {
+    c.strokeStyle = col;
+    c.lineWidth = Math.max(1, 1 * k);
+    c.beginPath();
+    c.moveTo(x - 2 * k, y - 8 * k); c.lineTo(x - 2 * k, y + 9 * k);
+    c.moveTo(x + 2 * k, y - 9 * k); c.lineTo(x + 2 * k, y + 8 * k);
+    c.stroke();
+    c.lineWidth = 2.2 * k;
+    c.beginPath();
+    c.moveTo(x - 4.5 * k, y - 1.5 * k); c.lineTo(x + 4.5 * k, y - 4 * k);
+    c.moveTo(x - 4.5 * k, y + 4 * k); c.lineTo(x + 4.5 * k, y + 1.5 * k);
+    c.stroke();
+  }
+
+  // ---------- Piirto: putoavat nuotit ----------
+  function drawFall() {
+    const W = keyboard.kb.clientWidth;
+    if (!W) return;
+    const H = Math.max(160, Math.min(380, Math.round(window.innerHeight * (window.innerWidth < 900 ? 0.3 : 0.42))));
+    fallCv.style.width = W + 'px';
+    const c = fitCanvas(fallCv, W, H);
+    const pps = 150 * S.zoom;
+    const yOf = (t) => H - (t - S.time) * pps;
+    c.fillStyle = '#2a2724';
+    c.fillRect(0, 0, W, H);
+
+    // C-viivat pystyyn ja tahtiviivat vaakaan
+    c.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let m = keyboard.lo; m <= keyboard.hi; m++) {
+      if (m % 12 === 0) { const g = keyboard.geom(m); if (g) c.fillRect(g.x, 0, 1, H); }
+    }
+    c.fillStyle = 'rgba(255,255,255,0.12)';
+    for (const b of S.song.bars) { const y = yOf(b); if (y > 0 && y < H) c.fillRect(0, y, W, 1); }
+
+    const t0 = S.time - S.maxD - 0.1;
+    const t1 = S.time + H / pps;
+    const step = S.mode === 'wait' ? S.steps[S.stepIdx] : null;
+    c.font = '600 11px -apple-system, sans-serif';
+    c.textAlign = 'center';
+    for (let i = lowerBound(t0); i < S.notes.length && S.notes[i].t <= t1; i++) {
+      const n = S.notes[i];
+      const g = keyboard.geom(n.m);
+      if (!g) continue;
+      const yb = yOf(n.t), yt = yOf(n.t + n.d);
+      if (yb < 0) continue;
+      let col = n.active || S.mode === 'listen' ? COL[n.hand] : '#6c655c';
+      if (n.st === 1) col = COL.ok;
+      else if (n.st === 2) col = COL.bad;
+      c.fillStyle = col;
+      const x = g.x + 2, w = g.w - 4;
+      roundRect(c, x, yt, w, Math.max(6, yb - yt), 4);
+      c.fill();
+      if (step && step.notes.includes(n) && n.st === 0) {
+        c.strokeStyle = '#fff';
+        c.lineWidth = 2;
+        roundRect(c, x, yt, w, Math.max(6, yb - yt), 4);
+        c.stroke();
+      }
+      if (S.names && yb - yt > 14) { c.fillStyle = '#fff'; c.fillText(name(n.m), x + w / 2, yb - 4); }
+    }
+    c.textAlign = 'left';
+    c.fillStyle = 'rgba(255,255,255,0.5)';
+    c.fillRect(0, H - 2, W, 2);
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  // ---------- Ohjaimet ----------
+  function seg(id, value, onChange) {
+    const box = $(id);
+    const set = (v) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === v));
+    set(value);
+    box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { set(b.dataset.v); onChange(b.dataset.v); }));
+  }
+
+  seg('sMode', S.mode, (v) => { S.mode = v; store.save('songMode', v); prepare(); reset(); });
+  seg('sHand', S.hands, (v) => { S.hands = v; store.save('songHands', v); prepare(); reset(); });
+  seg('sView', S.view, (v) => { S.view = v; store.save('songView', v); applyView(); });
+
+  const tempoEl = $('sTempo');
+  tempoEl.addEventListener('input', () => {
+    S.tempo = tempoEl.value / 100;
+    $('sTempoVal').textContent = tempoEl.value + ' %' + (S.song ? ` (${Math.round(S.song.bpm * S.tempo)} bpm)` : '');
+  });
+  const zoomEl = $('sZoom');
+  zoomEl.value = S.zoom * 100;
+  zoomEl.addEventListener('input', () => { S.zoom = zoomEl.value / 100; store.save('songZoom', S.zoom); });
+
+  function toggle(id, key, prop, after) {
+    const el = $(id);
+    el.checked = S[prop];
+    el.addEventListener('change', () => { S[prop] = el.checked; store.save(key, el.checked); if (after) after(); });
+  }
+  toggle('sAccomp', 'songAccomp', 'accomp');
+  toggle('sKeysHint', 'songKeysHint', 'keysHint');
+  toggle('sNames', 'songNames', 'names', () => keyboard.setShowNames(S.names));
+  toggle('sMetro', 'songMetro', 'metro');
+  toggle('sAutoTempo', 'songAutoTempo', 'autoTempo');
+
+  const loopEl = $('sLoop'), fromEl = $('sFrom'), toEl = $('sTo');
+  function readLoop() {
+    const n = barCount();
+    let a = Math.max(1, Math.min(n, parseInt(fromEl.value, 10) || 1));
+    let b = Math.max(a, Math.min(n, parseInt(toEl.value, 10) || n));
+    fromEl.value = a; toEl.value = b;
+    S.loopA = a; S.loopB = b; S.loop = loopEl.checked;
+    reset();
+  }
+  [loopEl, fromEl, toEl].forEach((e) => e.addEventListener('change', readLoop));
+
+  $('sPlay').addEventListener('click', () => {
+    if (!S.song) return;
+    if (!S.playing && S.time >= loopEnd()) reset();
+    S.playing = !S.playing;
+    S.last = 0;
+    if (!S.playing) audio.allOff();
+    updatePlayBtn();
+  });
+  $('sRestart').addEventListener('click', () => reset());
+  $('sBack').addEventListener('click', () => { close(); showLibrary(); });
+
+  function applyView() {
+    $('sStaffCard').style.display = S.view === 'staff' ? '' : 'none';
+    fallCv.style.display = S.view === 'fall' && S.active ? 'block' : 'none';
+  }
+
+  function buildParts() {
+    const box = $('sParts');
+    box.innerHTML = '';
+    S.song.parts.forEach((p, i) => {
+      const row = document.createElement('label');
+      row.className = 'row';
+      const span = document.createElement('span');
+      span.textContent = `${p.name} (${p.count} nuottia)`;
+      const sel = document.createElement('select');
+      for (const h of ['R', 'L', 'S', 'X']) {
+        const o = document.createElement('option');
+        o.value = h; o.textContent = HAND_LABEL[h];
+        if (p.hand === h) o.selected = true;
+        sel.appendChild(o);
+      }
+      sel.addEventListener('change', () => {
+        p.hand = sel.value;
+        songs.saveHands(S.song.id, S.song.parts);
+        prepare(); reset();
+      });
+      row.append(span, sel);
+      box.appendChild(row);
+    });
+  }
+
+  function open(id) {
+    const song = songs.loadSong(id);
+    S.song = song;
+    S.active = true;
+    $('sTitle').textContent = song.title;
+    $('sMeta').textContent = `${song.timeSig} · ${song.bpm} bpm · ${barCount()} tahtia`;
+    tempoEl.value = 100;
+    tempoEl.dispatchEvent(new Event('input'));
+    loopEl.checked = false;
+    fromEl.value = 1;
+    toEl.value = barCount();
+    fromEl.max = toEl.max = barCount();
+    S.loop = false; S.loopA = 1; S.loopB = barCount();
+    buildParts();
+    keyboard.setShowNames(S.names);
+    prepare();
+    reset();
+    applyView();
+    cancelAnimationFrame(S.raf);
+    S.last = 0;
+    S.raf = requestAnimationFrame(frame);
+  }
+
+  function close() {
+    S.active = false;
+    S.playing = false;
+    audio.allOff();
+    cancelAnimationFrame(S.raf);
+    keyboard.setMarks(new Set());
+    keyboard.setShowNames(false);
+    fallCv.style.display = 'none';
+  }
+
+  return {
+    open,
+    close,
+    get isOpen() { return S.active; },
+    resume() { if (S.song) { S.active = true; keyboard.setShowNames(S.names); prepare(); reset(); applyView(); cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame); } },
+    pause() { if (S.active) close(); },
+    _state: S,
+  };
+}

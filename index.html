@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f3efe8">
+<title>Pianokoulu</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Pianokoulu</h1>
+    <span class="today" id="today"></span>
+  </div>
+  <nav class="tabs">
+    <button data-view="drill">Nuotinluku</button>
+    <button data-view="songs">Kappaleet</button>
+    <button data-view="progress">Edistyminen</button>
+  </nav>
+  <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
+</header>
+
+<main>
+  <!-- ============ NUOTINLUKU ============ -->
+  <section class="view grid2" id="view-drill">
+    <div class="col">
+      <div class="card">
+        <div class="seg modes" id="dModes">
+          <button data-mode="play">Soita</button>
+          <button data-mode="name">Nimeä</button>
+          <button data-mode="time">Aikahaaste</button>
+        </div>
+        <div class="help" id="dHelp"></div>
+        <div class="staffwrap">
+          <div class="levelname" id="dLevelName"></div>
+          <div class="timer" id="dTimer"></div>
+          <svg id="dStaff" viewBox="0 20 200 130" role="img" aria-label="Nuotti viivastolla"></svg>
+          <div class="challenge" id="dChallenge">
+            <button class="primary big" id="dStart">Aloita 60 s</button>
+            <div id="dResult" class="result"></div>
+            <div id="dBest" class="muted"></div>
+          </div>
+        </div>
+        <div class="feedback" id="dFeedback">&nbsp;</div>
+        <div class="namebtns" id="dNames"></div>
+        <div class="banner" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card panel">
+        <h2>Taso</h2>
+        <div class="levels" id="dLevels"></div>
+      </div>
+      <div class="card panel">
+        <h2>Tämä kerta</h2>
+        <div class="stats">
+          <div class="stat"><b id="dOk">0</b><span>oikein</span></div>
+          <div class="stat"><b id="dBad">0</b><span>virheitä</span></div>
+          <div class="stat"><b id="dStreak">0</b><span>putki</span></div>
+        </div>
+      </div>
+      <div class="card panel">
+        <h2>Hitaimmat nuotit</h2>
+        <ul class="slow" id="dSlow"></ul>
+        <div class="note">Keskiarvo viidestä viimeisestä yrityksestä. Hitaat nuotit tulevat vastaan useammin.</div>
+        <button class="linkbtn" id="dReset">Nollaa tilastot</button>
+      </div>
+      <div class="card panel">
+        <h2>Asetukset</h2>
+        <label class="row">Näytä nuotin nimi (vihje)
+          <span class="switch"><input type="checkbox" id="dHints"><span></span></span></label>
+        <label class="row">Ääni ruudun koskettimille
+          <span class="switch"><input type="checkbox" id="soundToggle" checked><span></span></span></label>
+        <div class="note">Tietokoneella näppäimet A S D F G H J K soittavat valkoiset koskettimet ja W E T Y U mustat. Z ja X vaihtavat oktaavia (nyt <b id="octNow">4</b>).
+          Suomalaisittain H on se nuotti, jota englanniksi kutsutaan B:ksi, ja B on englannin B♭.</div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============ KAPPALEET ============ -->
+  <section class="view" id="view-songs">
+    <div id="sLibrary">
+      <div class="card panel libhead">
+        <div>
+          <h2>Kappaleet</h2>
+          <p class="muted">Valitse kappale tai tuo oma MIDI-tiedosto (.mid). Tiedosto tallentuu tähän selaimeen.</p>
+        </div>
+        <div>
+          <button class="primary" id="sImportBtn">Tuo MIDI-tiedosto</button>
+          <input type="file" id="sFile" multiple hidden>
+        </div>
+      </div>
+      <div class="error" id="sErr"></div>
+      <div class="songlist" id="sList"></div>
+    </div>
+
+    <div id="sPractice" style="display:none">
+      <div class="card">
+        <div class="toolbar">
+          <button id="sBack" class="ghost">‹ Kappaleet</button>
+          <div class="titlebox"><b id="sTitle"></b><small id="sMeta" class="muted"></small></div>
+          <button id="sRestart">Alusta</button>
+          <button id="sPlay" class="primary">Aloita</button>
+        </div>
+        <div class="progress"><div id="sProgress"></div></div>
+        <div class="info" id="sInfo"></div>
+        <div class="summary" id="sSummary"></div>
+        <div id="sStaffCard"><canvas id="sStaff"></canvas></div>
+      </div>
+
+      <div class="card panel options">
+        <div class="optgroup">
+          <span class="lab">Tila</span>
+          <div class="seg" id="sMode">
+            <button data-v="wait">Odota</button>
+            <button data-v="tempo">Tempo</button>
+            <button data-v="listen">Kuuntele</button>
+          </div>
+        </div>
+        <div class="optgroup">
+          <span class="lab">Kädet</span>
+          <div class="seg" id="sHand">
+            <button data-v="R">Oikea</button>
+            <button data-v="L">Vasen</button>
+            <button data-v="B">Molemmat</button>
+          </div>
+        </div>
+        <div class="optgroup">
+          <span class="lab">Näkymä</span>
+          <div class="seg" id="sView">
+            <button data-v="staff">Nuotit</button>
+            <button data-v="fall">Putoavat</button>
+          </div>
+        </div>
+        <div class="optgroup">
+          <span class="lab">Tempo <b id="sTempoVal">100 %</b></span>
+          <input type="range" id="sTempo" min="25" max="150" step="5" value="100">
+        </div>
+        <div class="optgroup">
+          <span class="lab">Väljyys</span>
+          <input type="range" id="sZoom" min="50" max="250" step="10" value="100">
+        </div>
+        <div class="optgroup">
+          <label class="lab check"><input type="checkbox" id="sLoop"> Toista tahdit</label>
+          <div class="loopbox"><input type="number" id="sFrom" min="1" value="1" inputmode="numeric"> – <input type="number" id="sTo" min="1" value="1" inputmode="numeric"></div>
+          <label class="check lab"><input type="checkbox" id="sAutoTempo"> Nosta tempoa kun menee hyvin</label>
+        </div>
+        <div class="optgroup toggles">
+          <label class="check"><input type="checkbox" id="sAccomp"> Soita toinen käsi taustalle</label>
+          <label class="check"><input type="checkbox" id="sKeysHint"> Näytä seuraavat koskettimet</label>
+          <label class="check"><input type="checkbox" id="sNames"> Nuottinimet</label>
+          <label class="check"><input type="checkbox" id="sMetro"> Metronomi</label>
+        </div>
+        <details class="parts">
+          <summary>Raidat ja kädet</summary>
+          <div id="sParts"></div>
+          <p class="note">Jos tiedostossa on yksi raita, se jaetaan käsiin keski-C:n kohdalta. Valinta tallentuu kappaleelle.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EDISTYMINEN ============ -->
+  <section class="view" id="view-progress">
+    <div class="card panel">
+      <h2>Harjoittelu, 14 päivää (minuutteina)</h2>
+      <div class="days" id="pDays"></div>
+      <p class="muted" id="pSummary"></p>
+    </div>
+    <div class="card panel">
+      <h2>Nuotinluku</h2>
+      <table class="tbl"><thead><tr><th>Taso</th><th>Aikahaaste</th><th>Keskim. aika</th></tr></thead><tbody id="pLevels"></tbody></table>
+    </div>
+    <div class="card panel">
+      <h2>Viimeksi soitetut kappaleet</h2>
+      <table class="tbl"><thead><tr><th>Pvm</th><th>Kappale</th><th>Tila</th><th>Tarkkuus</th></tr></thead><tbody id="pSongs"></tbody></table>
+    </div>
+    <div class="card panel">
+      <h2>Varmuuskopio</h2>
+      <p class="muted">Tiedot ovat vain tämän laitteen selaimessa. Tallenna varmuuskopio, jos haluat siirtää tilastot ja kappaleet toiselle laitteelle.</p>
+      <button id="pExport">Lataa varmuuskopio</button>
+      <label class="filebtn">Palauta varmuuskopio<input type="file" id="pImport" hidden></label>
+    </div>
+  </section>
+</main>
+
+<div class="card kbwrap" id="kbdock">
+  <div class="kbinner" id="kbinner">
+    <canvas id="fall"></canvas>
+    <div class="kb" id="kb"></div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
