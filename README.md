@@ -9,11 +9,13 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - **Soita**: viivastolla näkyy yksi nuotti, soita se. Väärä kosketin näytetään punaisena viivastolla, ja sivu jää odottamaan oikeaa.
 - **Nimeä**: valitse nuotin nimi (C D E F G A H). Toimii ilman pianoa.
 - **Aikahaaste**: montako nuottia ehdit soittaa 60 sekunnissa. Ennätys tallentuu tasoittain.
+- **Soinnut**: intervallit (sekunnista oktaaviin) tai C-duurin perussoinnut viivastolla. Soita sävelet yhtä aikaa tai yksi kerrallaan, tai valitse nimi napeista.
+- **Prima vista**: lyhyt satunnainen melodia tason nuottialueelta, joka soitetaan kerran läpi pysähtymättä. Lopuksi näet oikeiden määrän, keston ja pisimmän tauon.
 - Hitaimmat nuotit -lista, ja hitaat nuotit tulevat vastaan useammin.
 
 **Kappaleet**:
 
-- Valmiina muutama harjoituskappale ja voit **tuoda omia MIDI-tiedostoja** (.mid). Ne tallentuvat selaimeen.
+- Valmiina muutama harjoituskappale ja voit **tuoda omia MIDI-tiedostoja** (.mid) tai **MusicXML-nuotteja** (.musicxml, .mxl, esim. MuseScoresta). Ne tallentuvat selaimeen. MusicXML:stä tulevat oikeat nuottiarvot, tahdit ja tempo; toistomerkit soitetaan kertaalleen läpi.
 - **Odota**: kappale etenee ja pysähtyy jokaiseen nuottiin tai sointuun, kunnes soitat sen.
 - **Tempo**: kappale etenee valitulla tempolla (25–150 %), osumat ja ohitukset lasketaan. Alussa tahdin esilaskenta.
 - **Kuuntele**: sivu soittaa kappaleen ja näyttää koskettimet.
@@ -78,14 +80,19 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/db.js` | IndexedDB-tallennus MIDI-tiedostoille |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
 | `js/midifile.js` | MIDI-tiedostojen lukija |
+| `js/musicxml.js` | MusicXML-lukija (.musicxml, .xml, .mxl) |
 | `js/input.js` | Web MIDI, tietokoneen näppäimet |
 | `js/keyboard.js` | Ruudun koskettimisto |
-| `js/audio.js` | Syntetisaattori ruudun koskettimille ja säestykselle |
+| `js/audio.js` | Pianoääni ruudun koskettimille ja säestykselle (näytteet, varalla syntetisaattori) |
+| `js/samples.js` | Pianonäytteiden valinta ja toistonopeus |
+| `audio/piano/` | Pianonäytteet (ladataan kerran selaimen välimuistiin) |
 | `js/music.js` | Nuottiapurit (suomalaiset nimet: H = englannin B, B = B♭) |
 | `js/clefs.js` | Nuottiavaimet SVG-polkuina |
 | `CLAUDE.md` | Työtavat (PR:t, issuet ja labelit) |
 
 Nuottiavainten muodot ovat Bravura-fontista (Steinberg, SIL Open Font License 1.1).
+
+Pianoääni on Salamander Grand Piano -näytteistä (Alexander Holm, CC BY 3.0), katso `audio/piano/LUEMINUT.md`.
 
 ## Lisenssi
 

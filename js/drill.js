@@ -1,9 +1,12 @@
 // Nuotinlukutreeni: yksi nuotti kerrallaan viivastolla.
-// Tavat: Soita (soita oikea kosketin), Nimeä (valitse nuotin nimi), Aikahaaste (montako 60 sekunnissa).
+// Tavat: Soita (soita oikea kosketin), Nimeä (valitse nuotin nimi), Aikahaaste (montako 60 sekunnissa),
+// Soinnut (intervallit ja kolmisoinnut) ja Prima vista (lyhyt melodia kerralla läpi).
 import { G_CLEF, F_CLEF } from './clefs.js';
 import { NAT, isWhite, octave, name, fullName, naturals, diaOf, pc, BOTTOM_DIA, fmtS } from './music.js';
 import { onInput } from './input.js';
 import * as store from './storage.js';
+import { makeChordTask, isAnswer, chordProgress, INTERVAL_CHOICES, TRIAD_CHOICES } from './chords.js';
+import { makeMelody, summarize } from './sightread.js';
 import { colors, onThemeChange } from './theme.js';
 
 export const LEVELS = [
@@ -19,6 +22,7 @@ const NS = 'http://www.w3.org/2000/svg';
 let INK, OK, BAD, PAPER; // päivitetään teeman väreistä joka piirrolla
 const STAFF_X0 = 6, STAFF_X1 = 194, NOTE_X = 112, GHOST_X = 152;
 const CHALLENGE_MS = 60000;
+const SIGHT_LEN = 8, SIGHT_X0 = 56, SIGHT_DX = 30, SIGHT_W = SIGHT_X0 + SIGHT_LEN * SIGHT_DX;
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +46,12 @@ export function createDrill({ keyboard, onPractice }) {
     ok: 0, bad: 0, streak: 0,
     recent: [],
     ch: { running: false, end: 0, score: 0, timer: null },
+    chordKind: store.load('chordKind', 'int'), // 'int' = intervallit, 'tri' = kolmisoinnut
+    task: null, // sointutehtävä { kind, clef, notes, answer }
+    found: new Set(),
+    mel: null, // prima vista { clef, notes, played, times, done }
   };
+  let staffX1 = STAFF_X1;
 
   // ---------- Piirto ----------
   function el(tag, attrs, parent = svg) {
@@ -56,12 +65,14 @@ export function createDrill({ keyboard, onPractice }) {
     const lv = LEVELS[st.level];
     BOTTOM.G = 100;
     BOTTOM.F = lv.grand ? 200 : 100;
-    svg.setAttribute('viewBox', lv.grand ? '0 20 200 222' : '0 20 200 130');
+    const w = st.mode === 'sight' ? SIGHT_W : 200;
+    staffX1 = w - 6;
+    svg.setAttribute('viewBox', lv.grand ? `0 20 ${w} 222` : `0 20 ${w} 130`);
   }
 
   function drawStaff(clef) {
     const b = BOTTOM[clef];
-    for (let i = 0; i < 5; i++) el('line', { x1: STAFF_X0, x2: STAFF_X1, y1: b - i * 10, y2: b - i * 10, stroke: INK, 'stroke-width': 1 });
+    for (let i = 0; i < 5; i++) el('line', { x1: STAFF_X0, x2: staffX1, y1: b - i * 10, y2: b - i * 10, stroke: INK, 'stroke-width': 1 });
     el('path', { d: clef === 'G' ? G_CLEF : F_CLEF, fill: INK, transform: `translate(10,${clef === 'G' ? b - 10 : b - 30})` });
   }
 
@@ -96,6 +107,8 @@ export function createDrill({ keyboard, onPractice }) {
       drawStaff('F');
       el('line', { x1: STAFF_X0, x2: STAFF_X0, y1: BOTTOM.G - 40, y2: BOTTOM.F, stroke: INK, 'stroke-width': 1.4 });
     } else drawStaff(lv.pools[0][0]);
+    if (st.mode === 'chord') { renderChord(flash); return; }
+    if (st.mode === 'sight') { renderSight(); return; }
     const t = st.target;
     if (!t) return;
     drawNote(t.clef, t.midi, NOTE_X, flash === 'ok' ? OK : INK, st.hints ? name(t.midi) : '');
@@ -104,6 +117,50 @@ export function createDrill({ keyboard, onPractice }) {
       const d = diaOf(st.wrong) - BOTTOM_DIA[gc];
       if (d >= -14 && d <= 22) drawNote(gc, st.wrong, GHOST_X, BAD, name(st.wrong));
     }
+  }
+
+  function drawGhost(clef, m) {
+    const gc = LEVELS[st.level].grand ? (m >= 60 ? 'G' : 'F') : clef;
+    const d = diaOf(m) - BOTTOM_DIA[gc];
+    if (d >= -14 && d <= 22) drawNote(gc, m, GHOST_X, BAD, name(m));
+  }
+
+  function renderChord(flash) {
+    const t = st.task;
+    if (!t) return;
+    // Sekunnin ylempi nuotti siirretään sivuun, jotta nuppit eivät mene päällekkäin.
+    let prevD = null, shifted = false;
+    for (const m of [...t.notes].sort((a, b) => a - b)) {
+      const d = diaOf(m);
+      shifted = prevD !== null && d - prevD === 1 && !shifted;
+      prevD = d;
+      drawNote(t.clef, m, NOTE_X + (shifted ? 13 : 0), flash === 'ok' || st.found.has(m) ? OK : INK, '');
+    }
+    if (st.wrong !== null) drawGhost(t.clef, st.wrong);
+  }
+
+  function renderSight() {
+    const s = st.mel;
+    if (!s) return;
+    const top = LEVELS[st.level].grand ? BOTTOM.G - 40 : BOTTOM[s.clef] - 40;
+    const bot = LEVELS[st.level].grand ? BOTTOM.F : BOTTOM[s.clef];
+    const i0 = s.played.length;
+    if (!s.done && i0 < s.notes.length) {
+      const y = BOTTOM[s.clef] - (diaOf(s.notes[i0]) - BOTTOM_DIA[s.clef]) * 5;
+      el('rect', { x: SIGHT_X0 + i0 * SIGHT_DX - 13, y: y - 22, width: 26, height: 44, rx: 5, fill: '#e9c46a', opacity: 0.3 });
+    }
+    for (let i = 4; i < s.notes.length; i += 4) {
+      const x = SIGHT_X0 + (i - 0.5) * SIGHT_DX;
+      el('line', { x1: x, x2: x, y1: top, y2: bot, stroke: INK, 'stroke-width': 1 });
+    }
+    el('line', { x1: staffX1 - 4, x2: staffX1 - 4, y1: top, y2: bot, stroke: INK, 'stroke-width': 1 });
+    el('line', { x1: staffX1, x2: staffX1, y1: top, y2: bot, stroke: INK, 'stroke-width': 3 });
+    s.notes.forEach((m, i) => {
+      const p = s.played[i];
+      const color = p === undefined ? INK : p === m ? OK : BAD;
+      const label = p !== undefined && p !== m ? name(p) : st.hints && p === undefined ? name(m) : '';
+      drawNote(s.clef, m, SIGHT_X0 + i * SIGHT_DX, color, label);
+    });
   }
 
   // ---------- Tehtävät ----------
@@ -132,12 +189,30 @@ export function createDrill({ keyboard, onPractice }) {
     return c[c.length - 1];
   }
   function next() {
-    st.target = pick();
     st.wrong = null;
     st.missed = false;
     st.locked = false;
     st.shownAt = performance.now();
+    if (st.mode === 'chord') { nextChord(); return; }
+    if (st.mode === 'sight') { nextMelody(); return; }
+    st.target = pick();
     setFeedback('', '');
+    render();
+  }
+
+  function nextChord() {
+    st.task = makeChordTask(st.chordKind, LEVELS[st.level].pools, st.task);
+    st.found = new Set();
+    if (!st.task) setFeedback('Tälle tasolle ei mahdu kolmisointuja. Valitse laajempi taso.', '');
+    else setFeedback(st.hints ? 'Vihje: ' + st.task.notes.map(name).join(' – ') + ' (' + st.task.answer + ')' : '', '');
+    render();
+  }
+
+  function nextMelody() {
+    const pools = LEVELS[st.level].pools;
+    const [clef, lo, hi] = pools[Math.floor(Math.random() * pools.length)];
+    st.mel = { clef, notes: makeMelody(lo, hi, SIGHT_LEN), played: [], times: [], done: false, doneAt: 0 };
+    setFeedback('Soita melodia alusta loppuun pysähtymättä. Virheitä ei korjata.', '');
     render();
   }
 
@@ -181,8 +256,91 @@ export function createDrill({ keyboard, onPractice }) {
     updatePanel();
   }
 
+  // ---------- Soinnut ----------
+  function chordDone() {
+    const t = st.task;
+    st.ok++;
+    st.streak = st.missed ? 0 : st.streak + 1;
+    st.locked = true;
+    st.wrong = null;
+    setFeedback('Oikein: ' + t.notes.map(name).join(' – ') + ' · ' + t.answer + ' · ' + fmtS((performance.now() - st.shownAt) / 1000), 'ok');
+    render('ok');
+    updatePanel();
+    setTimeout(() => { if (st.active && st.mode === 'chord') next(); }, 1100);
+  }
+
+  function chordWrong(text, m) {
+    st.bad++;
+    st.streak = 0;
+    st.missed = true;
+    st.wrong = m ?? null;
+    setFeedback(text, 'bad');
+    render();
+    updatePanel();
+  }
+
+  function onChordNote(m) {
+    const t = st.task;
+    if (!t || st.locked) return;
+    onPractice();
+    if (t.notes.includes(m)) {
+      keyboard.flash(m, 'ok');
+      st.found.add(m);
+      st.wrong = null;
+      const p = chordProgress(t, st.found);
+      if (p.done) chordDone();
+      else { setFeedback(`${p.got}/${p.total} säveltä`, ''); render(); }
+      return;
+    }
+    keyboard.flash(m, 'bad');
+    const sameName = t.notes.some((n) => name(n) === name(m));
+    chordWrong('Soitit ' + fullName(m) + ', se ei kuulu tähän.' + (sameName ? ' Oikea nimi, väärä oktaavi.' : ''), m);
+  }
+
+  function onChordName(n) {
+    if (!st.active || st.mode !== 'chord' || !st.task || st.locked) return;
+    onPractice();
+    if (isAnswer(st.task, n)) chordDone();
+    else chordWrong('Valitsit ' + n + '. Kokeile uudelleen.', null);
+  }
+
+  // ---------- Prima vista ----------
+  function onSightNote(m) {
+    const s = st.mel;
+    if (!s) return;
+    if (s.done) { if (performance.now() - s.doneAt > 800) next(); return; } // mikä tahansa kosketin aloittaa uuden
+    onPractice();
+    const i = s.played.length;
+    const good = m === s.notes[i];
+    s.played.push(m);
+    s.times.push(performance.now());
+    keyboard.flash(m, good ? 'ok' : 'bad');
+    if (good) { st.ok++; st.streak++; } else { st.bad++; st.streak = 0; }
+    if (s.played.length >= s.notes.length) finishMelody();
+    else { setFeedback(`${s.played.length}/${s.notes.length}`, ''); render(); }
+    updatePanel();
+  }
+
+  function finishMelody() {
+    const s = st.mel;
+    s.done = true;
+    s.doneAt = performance.now();
+    const r = summarize(s.notes, s.played, s.times);
+    let msg = `${r.ok}/${r.len} oikein · ${fmtS(r.total)}.`;
+    if (r.pause) msg += ` Pisin tauko ${fmtS(r.pause.secs)} ennen nuottia ${r.pause.before + 1}.`;
+    msg += ' Soita mikä tahansa kosketin, niin saat uuden melodian.';
+    setFeedback(msg, r.ok === r.len ? 'ok' : '');
+    const log = store.load('sightLog', []);
+    log.push({ d: store.today(), level: st.level, ok: r.ok, len: r.len, t: Math.round(r.total * 10) / 10 });
+    store.save('sightLog', log.slice(-200));
+    render();
+  }
+
   function onNote(m) {
-    if (!st.active || !st.target || st.locked) return;
+    if (!st.active) return;
+    if (st.mode === 'chord') { onChordNote(m); return; }
+    if (st.mode === 'sight') { onSightNote(m); return; }
+    if (!st.target || st.locked) return;
     if (st.mode === 'time' && !st.ch.running) return;
     const t = st.target;
     onPractice();
@@ -333,11 +491,17 @@ export function createDrill({ keyboard, onPractice }) {
     store.save('drillMode', m);
     document.querySelectorAll('#dModes button').forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
     $('dNames').classList.toggle('show', m === 'name');
+    $('dChordNames').classList.toggle('show', m === 'chord');
+    $('dChordKind').classList.toggle('show', m === 'chord');
+    $('dSight').classList.toggle('show', m === 'sight');
     const help = {
       play: 'Soita nuotti, jonka näet viivastolla. Väärä kosketin näyttää mitä soitit.',
       name: 'Valitse nuotin nimi. Oktaavilla ei ole väliä, joten tämän voi tehdä ilman pianoakin.',
       time: 'Soita niin monta nuottia kuin ehdit 60 sekunnissa.',
+      chord: 'Soita kaikki viivastolla näkyvät nuotit yhtä aikaa tai yksi kerrallaan, tai valitse nimi napeista.',
+      sight: 'Lue lyhyt melodia ja soita se kerran läpi tasaisesti. Jokainen kosketin vie eteenpäin, myös väärä.',
     };
+    layout();
     $('dHelp').textContent = help[m];
     $('dResult').textContent = '';
     challengeUI();
@@ -345,7 +509,30 @@ export function createDrill({ keyboard, onPractice }) {
     else next();
   }
 
+  function buildChordNames() {
+    const box = $('dChordNames');
+    box.innerHTML = '';
+    for (const n of st.chordKind === 'tri' ? TRIAD_CHOICES : INTERVAL_CHOICES) {
+      const b = document.createElement('button');
+      b.textContent = n;
+      b.addEventListener('click', () => onChordName(n));
+      box.appendChild(b);
+    }
+    document.querySelectorAll('#dChordKind button').forEach((b) => b.classList.toggle('active', b.dataset.k === st.chordKind));
+  }
+
+  function setChordKind(k) {
+    st.chordKind = k;
+    store.save('chordKind', k);
+    buildChordNames();
+    st.task = null;
+    if (st.mode === 'chord') next();
+  }
+
   // ---------- Kytkennät ----------
+  document.querySelectorAll('#dChordKind button').forEach((b) => b.addEventListener('click', () => setChordKind(b.dataset.k)));
+  $('dSightNew').addEventListener('click', () => { if (st.mode === 'sight') next(); });
+  buildChordNames();
   const names = $('dNames');
   for (const n of NAT) {
     const b = document.createElement('button');

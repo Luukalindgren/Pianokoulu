@@ -108,6 +108,12 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .namebtns { display: none; grid-template-columns: repeat(7, 1fr); gap: 6px; padding: 0 12px 12px; }
 .namebtns.show { display: grid; }
 .namebtns button { font-size: 22px; font-weight: 650; padding: 14px 0; }
+.namebtns.words { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+.namebtns.words button { font-size: 16px; padding: 12px 0; }
+.seg.sub { display: none; margin: 8px 12px 0; }
+.seg.sub.show { display: inline-flex; }
+.sightbar { display: none; padding: 0 12px 12px; }
+.sightbar.show { display: block; }
 .banner { display: none; margin: 0 12px 10px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); color: var(--ok-ink); font-size: 15px; align-items: center; justify-content: space-between; gap: 10px; }
 .banner.show { display: flex; }
 .banner button { background: var(--ok); color: #fff; border: 0; white-space: nowrap; }

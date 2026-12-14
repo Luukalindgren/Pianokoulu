@@ -10,7 +10,7 @@ import puppeteer from 'puppeteer-core';
 import { track, midiFile, tempo, on, off } from '../helpers.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg' };
 
 const server = http.createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -40,6 +40,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('dialog', (d) => d.accept());
+  const samples = [];
+  page.on('response', (r) => { if (r.url().includes('/audio/piano/')) samples.push(r.status()); });
   await page.setViewport({ width: 1200, height: 860 });
   await page.goto(url, { waitUntil: 'networkidle0' });
   await page.evaluate(() => localStorage.clear());
@@ -55,11 +57,50 @@ try {
     assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length >= 2), 'nuotti puuttuu');
   });
 
+  await step('pianonäytteet latautuvat', async () => {
+    for (let i = 0; i < 50 && samples.length < 30; i++) await sleep(100);
+    assert.equal(samples.length, 30, 'näytteitä ei ladattu');
+    assert.ok(samples.every((s) => s === 200), 'näytteen lataus epäonnistui');
+    let ready = 0;
+    for (let i = 0; i < 50 && ready < 30; i++) {
+      ready = await page.evaluate(() => import('./js/audio.js').then((m) => m.samplesReady()));
+      if (ready < 30) await sleep(100);
+    }
+    assert.equal(ready, 30, 'näytteiden purku epäonnistui');
+  });
+
   await step('nuotinluku: kaikki tavat ja tasot', async () => {
     for (const m of ['name', 'time', 'play']) { await page.click(`#dModes button[data-mode=${m}]`); await sleep(50); }
     const n = await page.$$eval('#dLevels button', (e) => e.length);
     assert.equal(n, 6);
     for (let i = n; i >= 1; i--) { await page.click(`#dLevels button:nth-child(${i})`); await sleep(50); }
+  });
+
+  await step('nuotinluku: soinnut', async () => {
+    await page.click('#dModes button[data-mode=chord]');
+    await sleep(50);
+    for (const k of ['int', 'tri']) {
+      await page.click(`#dChordKind button[data-k=${k}]`);
+      await sleep(50);
+      const heads = await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length);
+      assert.ok(heads >= (k === 'int' ? 4 : 6), 'sointu puuttuu viivastolta');
+      assert.ok((await page.$$('#dChordNames button')).length >= 6, 'nimivalinnat puuttuvat');
+    }
+    await page.click('#dChordNames button');
+    await page.keyboard.press('a');
+    await sleep(100);
+    assert.ok((await page.$eval('#dFeedback', (e) => e.textContent.trim())).length > 1, 'palaute puuttuu');
+  });
+
+  await step('nuotinluku: prima vista', async () => {
+    await page.click('#dModes button[data-mode=sight]');
+    await sleep(50);
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length >= 16), 'melodia puuttuu');
+    for (const k of 'asdfghjk') { await page.keyboard.press(k); await sleep(30); }
+    await sleep(100);
+    assert.match(await page.$eval('#dFeedback', (e) => e.textContent), /\d\/8 oikein/);
+    await page.click('#dSightNew');
+    await page.click('#dModes button[data-mode=play]');
   });
 
   await step('kappaleet: MIDI-tuonti ja Odota-tila', async () => {
@@ -107,6 +148,27 @@ try {
     assert.ok(cards.length >= 6, 'kirjasto puuttuu');
     await cards[cards.length - 1].click();
     await sleep(200);
+  });
+
+  await step('kappaleet: MusicXML-tuonti', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pk-'));
+    const file = join(dir, 'nuotti.musicxml');
+    const n = (step, oct) => `<note><pitch><step>${step}</step><octave>${oct}</octave></pitch><duration>1</duration></note>`;
+    await writeFile(file, `<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>XML-testi</work-title></work>
+      <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+      <part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${n('C', 4)}${n('D', 4)}${n('E', 4)}${n('F', 4)}</measure></part></score-partwise>`);
+    await page.click('#sBack');
+    await (await page.$('#sFile')).uploadFile(file);
+    await sleep(400);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'XML-testi');
+    await page.click('#sMode button[data-v=wait]');
+    await sleep(100);
+    await page.keyboard.press('a'); // C4
+    await sleep(300);
+    assert.match(await page.$eval('#sInfo', (e) => e.textContent), /oikein 1/);
+    await page.click('#sBack');
+    assert.match(await page.$eval('#sList', (e) => e.textContent), /Oma MusicXML-tiedosto/);
   });
 
   await step('tumma teema', async () => {
