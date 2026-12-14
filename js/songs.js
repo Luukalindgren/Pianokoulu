@@ -2,6 +2,7 @@
 import { parseNoteName } from './music.js';
 import { parseMidi, midiToSong, finishSong } from './midifile.js';
 import * as store from './storage.js';
+import * as db from './db.js';
 
 // Merkintä: "C4" = yksi isku, "C4/2" = kaksi iskua, "C4+E4/2" = sointu, "r/1" = tauko. "|" on vain luettavuutta varten.
 const BUILTIN = [
@@ -95,12 +96,32 @@ export function listSongs() {
   return [...own, ...BUILTIN.map((b) => ({ id: b.id, title: b.title, sub: b.sub, own: false }))];
 }
 
-export function loadSong(id) {
+/**
+ * Tuotujen kappaleiden tiedot ovat localStoragessa (nimi, päiväys, kädet) ja itse
+ * MIDI-tiedostot IndexedDB:ssä, koska localStoragen raja (noin 5 Mt) täyttyy nopeasti.
+ * Vanhat, localStorageen base64:nä tallennetut tiedostot siirretään IndexedDB:hen.
+ */
+export async function migrate() {
+  const list = store.load('songs', []);
+  let changed = false;
+  for (const rec of list) {
+    if (!rec.data) continue;
+    try {
+      await db.put(rec.id, fromB64(rec.data));
+      if (await db.get(rec.id)) { delete rec.data; changed = true; }
+    } catch (e) { /* jätetään localStorageen */ }
+  }
+  if (changed) store.save('songs', list);
+}
+
+export async function loadSong(id) {
   const b = BUILTIN.find((x) => x.id === id);
   if (b) { const s = buildBuiltin(b); s.id = id; return s; }
   const rec = store.load('songs', []).find((x) => x.id === id);
   if (!rec) throw new Error('Kappaletta ei löytynyt.');
-  const song = midiToSong(parseMidi(fromB64(rec.data)), rec.title);
+  const buf = rec.data ? fromB64(rec.data) : await db.get(id);
+  if (!buf) throw new Error('Kappaleen tiedosto puuttuu tästä selaimesta.');
+  const song = midiToSong(parseMidi(buf), rec.title);
   song.id = id;
   if (rec.hands) song.parts.forEach((p, i) => { if (rec.hands[i]) p.hand = rec.hands[i]; });
   return song;
@@ -112,10 +133,12 @@ export async function importFile(file) {
   const title = file.name.replace(/\.(mid|midi|kar)$/i, '');
   const song = midiToSong(parseMidi(buf), title); // heittää virheen jos tiedosto on rikki
   if (!song.notes.length) throw new Error('Tiedostossa ei ole soitettavia nuotteja.');
-  const id = 'm-' + Date.now().toString(36);
+  const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  try { await db.put(id, buf); }
+  catch (e) { throw new Error('Tallennustila on täynnä. Poista jokin vanha kappale.'); }
   const list = store.load('songs', []);
-  list.unshift({ id, title, data: toB64(buf), added: store.today() });
-  if (!store.save('songs', list)) throw new Error('Tallennustila on täynnä. Poista jokin vanha kappale.');
+  list.unshift({ id, title, added: store.today() });
+  if (!store.save('songs', list)) { await db.del(id); throw new Error('Kappalelistan tallennus epäonnistui.'); }
   return id;
 }
 
@@ -127,8 +150,23 @@ export function saveHands(id, parts) {
   store.save('songs', list);
 }
 
-export function deleteSong(id) {
+export async function deleteSong(id) {
   store.save('songs', store.load('songs', []).filter((x) => x.id !== id));
+  try { await db.del(id); } catch (e) { /* ei haittaa */ }
+}
+
+/** Varmuuskopiota varten: omat MIDI-tiedostot base64:nä. */
+export async function exportFiles() {
+  const out = {};
+  for (const rec of store.load('songs', [])) {
+    const buf = rec.data ? fromB64(rec.data) : await db.get(rec.id);
+    if (buf) out[rec.id] = toB64(buf);
+  }
+  return out;
+}
+
+export async function importBackupFiles(files) {
+  for (const id in files) await db.put(id, fromB64(files[id]));
 }
 
 export function renameSong(id, title) {
