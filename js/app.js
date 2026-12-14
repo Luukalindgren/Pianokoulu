@@ -3,6 +3,7 @@ import { initMidi, onStatus, onOctave, setSound } from './input.js';
 import { Keyboard } from './keyboard.js';
 import { createDrill, LEVELS } from './drill.js';
 import { createPractice } from './practice.js';
+import { createTrainers } from './trainers.js';
 import * as songs from './songs.js';
 import * as store from './storage.js';
 import { getTheme, setTheme } from './theme.js';
@@ -51,6 +52,7 @@ function updateToday() {
 const keyboard = new Keyboard($('kbdock'), $('kbinner'), $('kb'));
 const drill = createDrill({ keyboard, onPractice });
 const practice = createPractice({ keyboard, onPractice, showLibrary: () => showSongs() });
+const trainers = createTrainers({ keyboard, onPractice });
 
 let view = 'drill';
 function setView(v) {
@@ -64,7 +66,8 @@ function setView(v) {
   else practice.pause();
   if (v === 'progress') { renderProgress(); }
   if (v === 'plan') plan.render();
-  $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) ? '' : 'none';
+  if (v === 'train') trainers.activate(); else trainers.deactivate();
+  $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) || (v === 'train' && trainers.wantsKeyboard()) ? '' : 'none';
 }
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 

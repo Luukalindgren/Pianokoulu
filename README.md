@@ -23,6 +23,11 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - Oikea, vasen tai molemmat kädet, toinen käsi voi soida taustalla. Tahtivälin toisto (silmukka), metronomi.
 - Raidat voi jakaa käsille itse, jos automaattinen jako menee väärin.
 
+**Rytmi & korva**:
+
+- **Rytmi**: valitse rytmikuvio ja tempo, kuuntele kuvio ja taputa se metronomia vastaan (mikä tahansa kosketin, välilyönti tai ruudun taputusalue). Jokaisesta iskusta näkyy, montako millisekuntia olit edellä tai jäljessä, ja lopuksi pisteet ja keskimääräinen heitto. Viiveen korjaus esim. Bluetooth-kuulokkeille.
+- **Korvakuulo**: sivu soittaa nuotin tai kaksi nuottia peräkkäin (intervalli), ja soitat sen pianolla. Kuusi tasoa viidestä nuotista kaikkiin intervalleihin, heikoimmat nuotit ja välit tilastoituvat.
+
 **Päivän ohjelma**: muokattava harjoitusohjelma (oletuksena 5 min nuotinlukua, 10 min kappaletta ja 2 min aikahaaste). Sivu vie vaiheet läpi ajastimen kanssa, ajastinpalkki kulkee mukana välilehdeltä toiselle ja soi, kun on aika siirtyä seuraavaan.
 
 **Edistyminen**: harjoitusminuutit 14 päivältä, päiväputki, tasojen ennätykset ja viimeksi soitetut kappaleet. Varmuuskopio JSON-tiedostona.
@@ -76,6 +81,9 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/plan.js` | Päivän ohjelman vaiheet ja ajastin |
 | `js/planview.js` | Ohjelma-välilehti ja ajastinpalkki |
 | `js/drill.js` | Nuotinlukutreeni |
+| `js/trainers.js` | Rytmi- ja korvakuulotreenin näkymä |
+| `js/rhythm.js` | Rytmikuviot ja iskujen ajoituksen vertailu |
+| `js/ear.js` | Korvakuulotreenin tasot ja kysymykset |
 | `js/practice.js` | Kappaleharjoittelu ja sen piirto |
 | `js/notation.js` | Sävellaji, nuottien kirjoitusasu ja rytmin asettelu |
 | `js/notedraw.js` | Nuottikuvan piirto |

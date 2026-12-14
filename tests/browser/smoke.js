@@ -189,6 +189,45 @@ try {
     assert.equal(await page.$eval('#sLoop', (e) => e.checked), true);
   });
 
+  await step('rytmitreeni: kuuntelu ja taputus', async () => {
+    await page.click('nav.tabs button[data-view=train]');
+    await page.click('#tKind button[data-kind=rhythm]');
+    assert.equal(await page.$eval('#kbdock', (e) => e.style.display), 'none');
+    assert.ok(await page.$$eval('#rPatterns button', (e) => e.length) >= 6);
+    await page.click('#rPatterns button:nth-child(2)');
+    assert.ok(await page.$eval('#rStaff', (e) => e.querySelectorAll('circle').length) === 2, 'kuvio puuttuu');
+    await page.click('#rListen');
+    await sleep(300);
+    await page.$eval('#rBpm', (e) => { e.value = 160; e.dispatchEvent(new Event('input')); });
+    await page.click('#rStart');
+    await sleep(1600); // esilasku 1,5 s
+    for (let i = 0; i < 4; i++) { await page.keyboard.press(' '); await sleep(180); }
+    await page.click('#rStart'); // lopeta heti
+    await sleep(100);
+    const sum = await page.$eval('#rSummary', (e) => e.textContent);
+    assert.match(sum, /pistettä/);
+  });
+
+  await step('korvakuulotreeni: nuotti ja intervalli', async () => {
+    await page.click('#tKind button[data-kind=ear]');
+    await sleep(100);
+    assert.notEqual(await page.$eval('#kbdock', (e) => e.style.display), 'none');
+    assert.equal(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), '?');
+    await page.click('#eSkip');
+    await sleep(50);
+    assert.match(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /^[A-H]/);
+    await page.click('#eLevels button:nth-child(4)');
+    await sleep(50);
+    assert.match(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /→ \?/);
+    const marked = await page.$$eval('#kb .key.mark', (e) => e.map((k) => +k.dataset.m));
+    assert.equal(marked.length, 1, 'alkunuotti merkitty');
+    await page.keyboard.press(marked[0] === 60 ? 's' : 'a'); // alkunuotin soitto ei anna palautetta
+    await sleep(50);
+    const fb = await page.$eval('#eFeedback', (e) => e.textContent.trim());
+    assert.ok(fb.length > 1, 'palaute puuttuu');
+    await page.click('#eLevels button:nth-child(1)');
+  });
+
   await step('tumma teema', async () => {
     await page.click('nav.tabs button[data-view=drill]');
     await page.select('#themeSel', 'dark');

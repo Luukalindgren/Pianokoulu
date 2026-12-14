@@ -178,13 +178,14 @@ export function play(m, dur, vel = 80) {
   release(v, v.c.currentTime + Math.max(0.08, dur));
 }
 
-export function click(accent) {
+/** Metronomin naksaus. when = AudioContextin aika (oletus heti), freq = korkeus. */
+export function click(accent, when, freq) {
   const c = ensure();
   if (!c) return;
-  const t = c.currentTime;
+  const t = Math.max(c.currentTime, when ?? c.currentTime);
   const o = c.createOscillator();
   const g = c.createGain();
-  o.frequency.value = accent ? 1500 : 1000;
+  o.frequency.value = freq || (accent ? 1500 : 1000);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(0.25, t + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
@@ -192,6 +193,24 @@ export function click(accent) {
   g.connect(master);
   o.start(t);
   o.stop(t + 0.08);
+  return o;
+}
+
+/**
+ * AudioContextin kello: now = nykyhetki sekunteina, toPerf(t) = hetki jolloin ajassa t
+ * ajastettu ääni kuuluu, performance.now()-asteikolla (ulostuloviive mukana).
+ * null, jos selaimessa ei ole Web Audiota.
+ */
+export function clock() {
+  const c = ensure();
+  if (!c) return null;
+  const ts = c.getOutputTimestamp ? c.getOutputTimestamp() : null;
+  if (ts && ts.performanceTime > 0) {
+    return { now: c.currentTime, toPerf: (t) => ts.performanceTime + (t - ts.contextTime) * 1000 };
+  }
+  const p = performance.now(), n = c.currentTime;
+  const lat = (c.outputLatency || c.baseLatency || 0) * 1000;
+  return { now: n, toPerf: (t) => p + (t - n) * 1000 + lat };
 }
 
 export function allOff() {
