@@ -97,6 +97,17 @@ try {
     assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display === 'none'));
   });
 
+  await step('nuotinluku: maamerkkivihje', async () => {
+    await page.select('#dHints', 'landmark');
+    await sleep(50);
+    assert.match(await page.$eval('#dFeedback', (e) => e.textContent), /Maamerkki/);
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('g[opacity]').length <= 1), 'haalea maamerkki puuttuu');
+    await page.select('#dHints', 'name');
+    await sleep(50);
+    assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('text').length >= 1), 'nimivihje puuttuu');
+    await page.select('#dHints', 'off');
+  });
+
   await step('nuotinluku: soinnut', async () => {
     await page.click('#dModes button[data-mode=chord]');
     await sleep(50);
