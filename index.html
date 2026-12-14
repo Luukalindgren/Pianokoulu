@@ -18,6 +18,7 @@
     <span class="today" id="today"></span>
   </div>
   <nav class="tabs">
+    <button data-view="path">Polku</button>
     <button data-view="drill">Nuotinluku</button>
     <button data-view="songs">Kappaleet</button>
     <button data-view="train">Rytmi &amp; korva</button>
@@ -281,6 +282,18 @@
         <ul class="slow" id="eWeak"></ul>
       </div>
     </aside>
+  </section>
+
+  <!-- ============ OPPIMISPOLKU ============ -->
+  <section class="view" id="view-path">
+    <div class="card panel">
+      <h2>Oppimispolku</h2>
+      <p class="muted">Polku etenee aloittelijasta eteenpäin: jokaisessa oppitunnissa on lyhyt selitys ja muutama tehtävä nuotinluvusta, rytmistä ja kappaleista. Seuraava oppitunti avautuu, kun edellisen tehtävät on tehty.</p>
+      <div class="pabar"><div class="pafill" id="paFill"></div></div>
+      <p class="muted" id="paSummary"></p>
+      <div class="panext" id="paNext"></div>
+    </div>
+    <div class="lessons" id="paLessons"></div>
   </section>
 
   <!-- ============ PÄIVÄN OHJELMA ============ -->

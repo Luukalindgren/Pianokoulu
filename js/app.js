@@ -8,6 +8,7 @@ import * as songs from './songs.js';
 import * as store from './storage.js';
 import { getTheme, setTheme } from './theme.js';
 import { createPlanView } from './planview.js';
+import { createPathView } from './pathview.js';
 import * as review from './review.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,6 +68,7 @@ function setView(v) {
   else practice.pause();
   if (v === 'progress') { renderProgress(); }
   if (v === 'plan') plan.render();
+  if (v === 'path') pathView.render();
   if (v === 'train') trainers.activate(); else trainers.deactivate();
   $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) || (v === 'train' && trainers.wantsKeyboard()) ? '' : 'none';
 }
@@ -301,6 +303,7 @@ themeEl.value = getTheme();
 themeEl.addEventListener('change', () => setTheme(themeEl.value));
 
 songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
+const pathView = createPathView({ setView, openSong });
 const plan = createPlanView({ setView, openSong, nextReview: () => (dueToday()[0] || {}).id || null });
 
 initMidi();
