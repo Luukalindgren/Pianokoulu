@@ -374,7 +374,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const isBest = !prev || acc > prev.acc || (acc === prev.acc && S.tempo > prev.tempo);
     if (isBest && S.stats.hit > 0) { best[key] = { acc, tempo: S.tempo, d: store.today() }; store.save('songBest', best); }
     const log = store.load('songLog', []);
-    log.push({ id, title: S.song.title + (S.version ? ` (${VERSIONS[S.version].name})` : ''), mode: S.mode, acc, tempo: S.tempo, d: store.today(), part: S.loop ? `${S.loopA}–${S.loopB}` : '' });
+    log.push({ id, title: S.song.title + (S.version ? ` (${VERSIONS[S.version].name})` : ''), mode: S.mode, hands: S.hands, acc, tempo: S.tempo, d: store.today(), part: S.loop ? `${S.loopA}–${S.loopB}` : '' });
     store.save('songLog', log.slice(-300));
     if (!looping) {
       S.playing = false;

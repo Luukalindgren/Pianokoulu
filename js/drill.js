@@ -7,6 +7,7 @@ import { PRESETS, DEFAULT_CUSTOM, customLevel, levelNotes, statKey, answerNames,
 import { nearestLandmark, landmarkHint, showLandmark, HINT_MODES, AUTO_HINT_MS } from './landmarks.js';
 import { accidentalSharp, accidentalFlat, accidentalNatural } from './glyphs.js';
 import { onInput } from './input.js';
+import { nextStreak } from './drillstate.js';
 import * as store from './storage.js';
 import { makeChordTask, isAnswer, chordProgress, INTERVAL_CHOICES, TRIAD_CHOICES } from './chords.js';
 import { createSightView } from './sightview.js';
@@ -37,6 +38,7 @@ export function createDrill({ keyboard, onPractice }) {
     hintTimer: null,
     stats: store.load('stats', {}), // "G60" -> { t: [5 viimeistä aikaa], e: virheitä }
     best: store.load('drillBest', {}), // taso -> paras aikahaaste
+    bestStreak: store.load('drillStreak', 0), // pisin oikeiden putki (ensimmäisellä yrityksellä)
     target: null,
     shownAt: 0,
     missed: false,
@@ -210,6 +212,13 @@ export function createDrill({ keyboard, onPractice }) {
     render();
   }
 
+  // Putki: oikeat ensimmäisellä yrityksellä peräkkäin. Paras tallennetaan saavutuksia varten.
+  function bumpStreak() {
+    st.streak = nextStreak(st.streak, !st.missed);
+    if (st.streak > st.bestStreak) { st.bestStreak = st.streak; store.save('drillStreak', st.bestStreak); }
+  }
+  function streakText() { return st.streak >= 5 ? ` · ${st.streak} oikein putkeen` : ''; }
+
   function setFeedback(text, cls) { fb.textContent = text || ' '; fb.className = 'feedback ' + (cls || ''); }
 
   // ---------- Vastaukset ----------
@@ -221,13 +230,13 @@ export function createDrill({ keyboard, onPractice }) {
     if (s.t.length > 5) s.t.shift();
     store.save('stats', st.stats);
     st.ok++;
-    st.streak = st.missed ? 0 : st.streak + 1;
+    bumpStreak();
     st.recent.push({ first: !st.missed, t: secs });
     if (st.recent.length > 20) st.recent.shift();
     st.locked = true;
     st.wrong = null;
     if (st.ch.running) st.ch.score++;
-    setFeedback('Oikein: ' + answerText + ' · ' + fmtS(secs), 'ok');
+    setFeedback('Oikein: ' + answerText + ' · ' + fmtS(secs) + streakText(), 'ok');
     render('ok');
     updatePanel();
     if (st.mode !== 'time') checkPromotion();
@@ -255,10 +264,10 @@ export function createDrill({ keyboard, onPractice }) {
   function chordDone() {
     const t = st.task;
     st.ok++;
-    st.streak = st.missed ? 0 : st.streak + 1;
+    bumpStreak();
     st.locked = true;
     st.wrong = null;
-    setFeedback('Oikein: ' + t.notes.map(name).join(' – ') + ' · ' + t.answer + ' · ' + fmtS((performance.now() - st.shownAt) / 1000), 'ok');
+    setFeedback('Oikein: ' + t.notes.map(name).join(' – ') + ' · ' + t.answer + ' · ' + fmtS((performance.now() - st.shownAt) / 1000) + streakText(), 'ok');
     render('ok');
     updatePanel();
     setTimeout(() => { if (st.active && st.mode === 'chord') next(); }, 1100);

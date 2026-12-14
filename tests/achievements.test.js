@@ -81,3 +81,17 @@ test('kymmenen tuntia ja pitkä putki', () => {
   const r = evaluate({}, { log, goal: { days: 5, min: 15 } }, '2026-12-01');
   assert.deepEqual(r.fresh.map((b) => b.id).sort(), ['putki-30', 'putki-7', 'tunnit-10', 'viikko']);
 });
+
+test('molemmin käsin vaatii kokonaisen soiton molemmilla käsillä', () => {
+  const run = (hands, extra = {}) => evaluate({}, { songLog: [{ id: 'a', mode: 'wait', hands, acc: 95, part: '', ...extra }] }, '2026-12-14').earned['molemmat-kadet'];
+  assert.equal(run('R'), undefined);
+  assert.equal(run(undefined), undefined); // vanha merkintä ilman käsitietoa
+  assert.equal(run('B', { part: '1–4' }), undefined);
+  assert.equal(run('B', { acc: 80 }), undefined);
+  assert.equal(run('B'), '2026-12-14');
+});
+
+test('sata nuottia putkeen', () => {
+  assert.equal(evaluate({}, { drillStreak: 99 }, 'x').earned['nuottiputki-100'], undefined);
+  assert.equal(evaluate({}, { drillStreak: 100 }, 'x').earned['nuottiputki-100'], 'x');
+});
