@@ -1,0 +1,479 @@
+{
+  "module": "js/midifile.js",
+  "description": "MIDI-tiedosto (heksana) → kappale-olio: nuotit sekunteina (t, d) ja iskuina (b, bd), osat, tahdit, tempokartta, sävellaji.",
+  "cases": [
+    {
+      "name": "formaatti 1: kaksi raitaa, tempo ja 3/4",
+      "fn": "midiToSong",
+      "args": [
+        {
+          "$call": "parseMidi",
+          "args": [
+            {
+              "$bytes": "4d546864000000060001000201e04d54726b0000003000ff510307a12000ff58040302180800ff03074d656c6f64696100903c5a8360803c000090405a836080400000ff2f004d54726b0000001600ff0305426173736f0091305a8b2081300000ff2f00"
+            }
+          ]
+        },
+        "formaatti 1: kaksi raitaa, tempo ja 3/4"
+      ],
+      "expect": {
+        "title": "formaatti 1: kaksi raitaa, tempo ja 3/4",
+        "notes": [
+          {
+            "m": 48,
+            "t": 0,
+            "d": 1.5,
+            "v": 90,
+            "part": 1,
+            "b": 0,
+            "bd": 3
+          },
+          {
+            "m": 60,
+            "t": 0,
+            "d": 0.5,
+            "v": 90,
+            "part": 0,
+            "b": 0,
+            "bd": 1
+          },
+          {
+            "m": 64,
+            "t": 0.5,
+            "d": 0.5,
+            "v": 90,
+            "part": 0,
+            "b": 1,
+            "bd": 1
+          }
+        ],
+        "parts": [
+          {
+            "name": "Melodia",
+            "avg": 62,
+            "count": 2,
+            "hand": "R"
+          },
+          {
+            "name": "Basso",
+            "avg": 48,
+            "count": 1,
+            "hand": "L"
+          }
+        ],
+        "bars": [
+          0,
+          1.5
+        ],
+        "barsB": [
+          0,
+          3
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 0.5
+          }
+        ],
+        "sf": 0,
+        "bpm": 120,
+        "timeSig": "3/4",
+        "duration": 1.5
+      }
+    },
+    {
+      "name": "juokseva status ja nollavoimakkuus",
+      "fn": "midiToSong",
+      "args": [
+        {
+          "$call": "parseMidi",
+          "args": [
+            {
+              "$bytes": "4d546864000000060000000101e04d54726b0000001300903c5a83603c00003e5a83603e0000ff2f00"
+            }
+          ]
+        },
+        "juokseva status ja nollavoimakkuus"
+      ],
+      "expect": {
+        "title": "juokseva status ja nollavoimakkuus",
+        "notes": [
+          {
+            "m": 60,
+            "t": 0,
+            "d": 0.5,
+            "v": 90,
+            "part": 0,
+            "b": 0,
+            "bd": 1
+          },
+          {
+            "m": 62,
+            "t": 0.5,
+            "d": 0.5,
+            "v": 90,
+            "part": 0,
+            "b": 1,
+            "bd": 1
+          }
+        ],
+        "parts": [
+          {
+            "name": "Raita 1",
+            "avg": 61,
+            "count": 2,
+            "hand": "S"
+          }
+        ],
+        "bars": [
+          0,
+          2
+        ],
+        "barsB": [
+          0,
+          4
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 0.5
+          }
+        ],
+        "sf": 0,
+        "bpm": 120,
+        "timeSig": "4/4",
+        "duration": 1
+      }
+    },
+    {
+      "name": "tempomuutos",
+      "fn": "midiToSong",
+      "args": [
+        {
+          "$call": "parseMidi",
+          "args": [
+            {
+              "$bytes": "4d546864000000060001000201e04d54726b0000001300ff510307a1208740ff51030f424000ff2f004d54726b0000001700903c5a8360803c008740903e5a8360803e0000ff2f00"
+            }
+          ]
+        },
+        "tempomuutos"
+      ],
+      "expect": {
+        "title": "tempomuutos",
+        "notes": [
+          {
+            "m": 60,
+            "t": 0,
+            "d": 0.5,
+            "v": 90,
+            "part": 0,
+            "b": 0,
+            "bd": 1
+          },
+          {
+            "m": 62,
+            "t": 2,
+            "d": 1,
+            "v": 90,
+            "part": 0,
+            "b": 3,
+            "bd": 1
+          }
+        ],
+        "parts": [
+          {
+            "name": "Raita 2",
+            "avg": 61,
+            "count": 2,
+            "hand": "S"
+          }
+        ],
+        "bars": [
+          0,
+          3
+        ],
+        "barsB": [
+          0,
+          4
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 0.5
+          },
+          {
+            "b": 2,
+            "t": 1,
+            "spb": 1
+          }
+        ],
+        "sf": 0,
+        "bpm": 120,
+        "timeSig": "4/4",
+        "duration": 3
+      }
+    },
+    {
+      "name": "formaatti 0: kanavat osiksi, rummut pois",
+      "fn": "midiToSong",
+      "args": [
+        {
+          "$call": "parseMidi",
+          "args": [
+            {
+              "$bytes": "4d546864000000060000000101e04d54726b0000001d0090485a0091285a0099245a8360804800008128000089240000ff2f00"
+            }
+          ]
+        },
+        "formaatti 0: kanavat osiksi, rummut pois"
+      ],
+      "expect": {
+        "title": "formaatti 0: kanavat osiksi, rummut pois",
+        "notes": [
+          {
+            "m": 40,
+            "t": 0,
+            "d": 0.5,
+            "v": 90,
+            "part": 1,
+            "b": 0,
+            "bd": 1
+          },
+          {
+            "m": 72,
+            "t": 0,
+            "d": 0.5,
+            "v": 90,
+            "part": 0,
+            "b": 0,
+            "bd": 1
+          }
+        ],
+        "parts": [
+          {
+            "name": "Raita 1 (kanava 1)",
+            "avg": 72,
+            "count": 1,
+            "hand": "R"
+          },
+          {
+            "name": "Raita 1 (kanava 2)",
+            "avg": 40,
+            "count": 1,
+            "hand": "L"
+          }
+        ],
+        "bars": [
+          0,
+          2
+        ],
+        "barsB": [
+          0,
+          4
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 0.5
+          }
+        ],
+        "sf": 0,
+        "bpm": 120,
+        "timeSig": "4/4",
+        "duration": 0.5
+      }
+    },
+    {
+      "name": "sävellaji B-duuri ja tahdinosa",
+      "fn": "midiToSong",
+      "args": [
+        {
+          "$call": "parseMidi",
+          "args": [
+            {
+              "$bytes": "4d546864000000060001000201e04d54726b0000001100ff51030f424000ff5902fe0000ff2f004d54726b0000000e817090465a836080460000ff2f00"
+            }
+          ]
+        },
+        "sävellaji B-duuri ja tahdinosa"
+      ],
+      "expect": {
+        "title": "sävellaji B-duuri ja tahdinosa",
+        "notes": [
+          {
+            "m": 70,
+            "t": 0.5,
+            "d": 1,
+            "v": 90,
+            "part": 0,
+            "b": 0.5,
+            "bd": 1
+          }
+        ],
+        "parts": [
+          {
+            "name": "Raita 2",
+            "avg": 70,
+            "count": 1,
+            "hand": "S"
+          }
+        ],
+        "bars": [
+          0,
+          4
+        ],
+        "barsB": [
+          0,
+          4
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 1
+          }
+        ],
+        "sf": -2,
+        "bpm": 60,
+        "timeSig": "4/4",
+        "duration": 1.5
+      }
+    },
+    {
+      "name": "sävellaji arvataan (G-duuri)",
+      "fn": "midiToSong",
+      "args": [
+        {
+          "$call": "parseMidi",
+          "args": [
+            {
+              "$bytes": "4d546864000000060000000101e04d54726b0000004c0090435a83568043000a90455a83568045000a90475a83568047000a90485a83568048000a904a5a8356804a000a904c5a8356804c000a904e5a8356804e000a904f5a8356804f0000ff2f00"
+            }
+          ]
+        },
+        "sävellaji arvataan (G-duuri)"
+      ],
+      "expect": {
+        "title": "sävellaji arvataan (G-duuri)",
+        "notes": [
+          {
+            "m": 67,
+            "t": 0,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 0,
+            "bd": 0.979166667
+          },
+          {
+            "m": 69,
+            "t": 0.5,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 1,
+            "bd": 0.979166667
+          },
+          {
+            "m": 71,
+            "t": 1,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 2,
+            "bd": 0.979166667
+          },
+          {
+            "m": 72,
+            "t": 1.5,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 3,
+            "bd": 0.979166667
+          },
+          {
+            "m": 74,
+            "t": 2,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 4,
+            "bd": 0.979166667
+          },
+          {
+            "m": 76,
+            "t": 2.5,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 5,
+            "bd": 0.979166667
+          },
+          {
+            "m": 78,
+            "t": 3,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 6,
+            "bd": 0.979166667
+          },
+          {
+            "m": 79,
+            "t": 3.5,
+            "d": 0.489583333,
+            "v": 90,
+            "part": 0,
+            "b": 7,
+            "bd": 0.979166667
+          }
+        ],
+        "parts": [
+          {
+            "name": "Raita 1",
+            "avg": 73.25,
+            "count": 8,
+            "hand": "S"
+          }
+        ],
+        "bars": [
+          0,
+          2,
+          4
+        ],
+        "barsB": [
+          0,
+          4,
+          8
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 0.5
+          }
+        ],
+        "sf": 1,
+        "bpm": 120,
+        "timeSig": "4/4",
+        "duration": 3.989583333
+      }
+    },
+    {
+      "name": "ei MIDI-tiedosto",
+      "fn": "parseMidi",
+      "args": [
+        {
+          "$bytes": "0102030405060708090a0b0c0d0e"
+        }
+      ],
+      "throws": "MIDI"
+    }
+  ]
+}

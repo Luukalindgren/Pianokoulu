@@ -30,7 +30,7 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 
 **Päivän ohjelma**: muokattava harjoitusohjelma (oletuksena 5 min nuotinlukua, 10 min kappaletta ja 2 min aikahaaste). Sivu vie vaiheet läpi ajastimen kanssa, ajastinpalkki kulkee mukana välilehdeltä toiselle ja soi, kun on aika siirtyä seuraavaan.
 
-**Edistyminen**: harjoitusminuutit 14 päivältä, päiväputki, tasojen ennätykset ja viimeksi soitetut kappaleet. Varmuuskopio JSON-tiedostona.
+**Edistyminen**: harjoitusminuutit 14 päivältä, päiväputki, tasojen ennätykset ja viimeksi soitetut kappaleet. Varmuuskopio JSON-tiedostona (iOS:llä jakovalikon kautta esim. Tiedostot-sovellukseen) ja muistutus, jos edellisestä on yli kaksi viikkoa. Sivu pyytää selaimelta pysyvän tallennuksen.
 
 ## Käyttö MIDIWeb Browserissa
 
@@ -67,6 +67,8 @@ npm run test:browser  # savutesti Chromella
 
 GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 
+`tests/fixtures/*.json` sisältää testitapauksia datana (syöte → odotettu tulos), jotta ne voi ajaa myöhemmin myös muussa toteutuksessa. Tallennettujen tietojen ja varmuuskopion muoto on kuvattu tiedostossa `docs/tallennusmuoto.md`.
+
 ### Yhden tiedoston versio
 
 `npm run build` tekee tiedoston `dist/pianokoulu.html`, joka toimii ilman palvelinta.
@@ -90,6 +92,7 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/glyphs.js` | Nuottimerkit (Bravura) |
 | `js/theme.js` | Vaalea ja tumma teema |
 | `js/db.js` | IndexedDB-tallennus MIDI-tiedostoille |
+| `js/backup.js` | Varmuuskopion muoto, versiot ja muistutus |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
 | `js/midifile.js` | MIDI-tiedostojen lukija |
 | `js/musicxml.js` | MusicXML-lukija (.musicxml, .xml, .mxl) |
