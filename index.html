@@ -134,6 +134,17 @@
         <div class="progress"><div id="sProgress"></div></div>
         <div class="info" id="sInfo"></div>
         <div class="summary" id="sSummary"></div>
+        <div class="fingerbar" id="sFingerBar">
+          <span id="sFingerNote"></span>
+          <div class="fbtns">
+            <button id="sFingerPrev" aria-label="Edellinen">‹</button>
+            <button data-f="1">1</button><button data-f="2">2</button><button data-f="3">3</button><button data-f="4">4</button><button data-f="5">5</button>
+            <button data-f="0" aria-label="Poista sormitus">×</button>
+            <button id="sFingerNext" aria-label="Seuraava">›</button>
+            <button id="sFingerDone" class="primary">Valmis</button>
+          </div>
+          <small class="muted">1 = peukalo … 5 = pikkusormi. Voit myös painaa numeroita näppäimistöltä tai soittaa nuotin pianolla valitaksesi sen.</small>
+        </div>
         <div id="sStaffCard"><canvas id="sStaff"></canvas></div>
       </div>
 
@@ -178,9 +189,11 @@
           <label class="check"><input type="checkbox" id="sAccomp"> Soita toinen käsi taustalle</label>
           <label class="check"><input type="checkbox" id="sKeysHint"> Näytä seuraavat koskettimet</label>
           <label class="check"><input type="checkbox" id="sRhythm"> Rytmimerkintä</label>
+          <label class="check"><input type="checkbox" id="sFingers"> Sormitukset</label>
           <label class="check"><input type="checkbox" id="sNames"> Nuottinimet</label>
           <label class="check"><input type="checkbox" id="sMetro"> Metronomi</label>
         </div>
+        <button id="sEditFingers" class="small">Muokkaa sormituksia</button>
         <details class="parts">
           <summary>Raidat ja kädet</summary>
           <div id="sParts"></div>

@@ -112,8 +112,9 @@ export function drawEvents(c, events, ctx) {
       delete n._shifted;
     }
 
-    if (e.value === 1) continue;
     const yLo = yOfDia(lo), yHi = yOfDia(hi);
+    if (ctx.fingers) drawFingers(c, e, x + hw / 2, yLo, yHi, ctx);
+    if (e.value === 1) continue;
     const stemX = e.stemUp ? x + hw - 0.6 * k : x + 0.6 * k;
     const stem = { x: stemX, from: e.stemUp ? yLo : yHi, tip: e.stemUp ? yHi - STEM * k : yLo + STEM * k, up: e.stemUp, value: e.value, color: ctx.colorOf(e.notes[0]) };
     if (e.beam) { collect(beams, e, stem); continue; }
@@ -154,6 +155,26 @@ export function drawEvents(c, events, ctx) {
       }
     }
   }
+}
+
+/** Sormitusnumerot: G-avaimella nuottien yläpuolelle, F-avaimella alapuolelle. */
+function drawFingers(c, e, cx, yLo, yHi, { k, staff, Y, BOT, colorOf }) {
+  const fs = e.notes.filter((n) => n.ref && n.ref.finger).sort((a, b) => b.dia - a.dia);
+  if (!fs.length) return;
+  const above = staff === 'G';
+  const stemOut = e.value !== 1 && (above ? e.stemUp : !e.stemUp);
+  let y = above
+    ? Math.min(yHi - (stemOut ? 38 : 10) * k, Y(BOT[staff] - 47))
+    : Math.max(yLo + (stemOut ? 44 : 16) * k, Y(BOT[staff] + 12));
+  c.font = `700 ${9 * k}px -apple-system, sans-serif`;
+  c.textAlign = 'center';
+  const list = above ? fs.slice().reverse() : fs; // ylin numero ylimmälle nuotille
+  for (const n of list) {
+    c.fillStyle = colorOf(n);
+    c.fillText(String(n.ref.finger), cx, y);
+    y += (above ? -10 : 10) * k;
+  }
+  c.textAlign = 'left';
 }
 
 function collect(beams, e, stem) {

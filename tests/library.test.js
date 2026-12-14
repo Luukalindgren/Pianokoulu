@@ -52,3 +52,12 @@ test('rikkinäinen tiedosto hylätään', async () => {
   await assert.rejects(() => songs.importFile({ name: 'x.mid', arrayBuffer: async () => new ArrayBuffer(20) }), /MIDI/);
   assert.equal(songs.listSongs().filter((s) => s.own).length, 0);
 });
+
+test('omat sormitukset tallentuvat kappaleelle', async () => {
+  const id = await songs.importFile(file('Sormet.mid'));
+  songs.saveFinger(id, 1, 3);
+  const song = await songs.loadSong(id);
+  assert.deepEqual(song.notes.map((n) => n.finger), [0, 3]);
+  songs.saveFinger(id, 1, 0);
+  assert.equal((await songs.loadSong(id)).notes[1].finger, 0);
+});
