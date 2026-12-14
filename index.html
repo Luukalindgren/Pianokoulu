@@ -70,13 +70,28 @@
         <div class="feedback" id="dFeedback">&nbsp;</div>
         <div class="namebtns" id="dNames"></div>
         <div class="namebtns words" id="dChordNames"></div>
-        <div class="sightbar" id="dSight"><button class="primary" id="dSightNew">Uusi melodia</button></div>
+        <div class="sightview" id="svBox">
+          <div class="svset">
+            <select id="svLevel" aria-label="Taso"></select>
+            <select id="svMeter" aria-label="Tahtilaji"><option value="">Tahtilaji: tason mukaan</option><option>4/4</option><option>3/4</option><option>6/8</option></select>
+            <select id="svKey" aria-label="Sävellaji"></select>
+            <select id="svHands" aria-label="Kädet"><option value="">Kädet: tason mukaan</option><option value="R">Oikea käsi</option><option value="L">Vasen käsi</option><option value="B">Molemmat kädet</option></select>
+            <label class="svtempo">Tempo <input type="range" id="svTempo" min="50" max="150" step="5"> <span id="svTempoVal"></span></label>
+            <label class="svtempo"><input type="checkbox" id="svClick"> Metronomi soiton aikana</label>
+          </div>
+          <canvas id="svStaff"></canvas>
+          <div class="feedback" id="svFeedback">&nbsp;</div>
+          <div class="svbtns">
+            <button class="primary" id="svStart">Aloita</button>
+            <button id="svNew">Uusi melodia</button>
+          </div>
+        </div>
         <div class="banner" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
       </div>
     </div>
 
     <aside class="side">
-      <div class="card panel">
+      <div class="card panel drillonly">
         <h2>Taso</h2>
         <div class="levels" id="dLevels"></div>
         <div class="custom" id="dCustom">
@@ -88,7 +103,7 @@
           <label class="row">Sävellaji <select id="dcKey"></select></label>
         </div>
       </div>
-      <div class="card panel">
+      <div class="card panel drillonly">
         <h2>Tämä kerta</h2>
         <div class="stats">
           <div class="stat"><b id="dOk">0</b><span>oikein</span></div>
@@ -96,7 +111,7 @@
           <div class="stat"><b id="dStreak">0</b><span>putki</span></div>
         </div>
       </div>
-      <div class="card panel">
+      <div class="card panel drillonly">
         <h2>Hitaimmat nuotit</h2>
         <ul class="slow" id="dSlow"></ul>
         <div class="note">Keskiarvo viidestä viimeisestä yrityksestä. Hitaat nuotit tulevat vastaan useammin.</div>

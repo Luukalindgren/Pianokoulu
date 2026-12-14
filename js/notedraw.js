@@ -32,11 +32,11 @@ const FLAT_OCT = { 6: 4, 2: 5, 5: 4, 1: 5, 4: 4, 0: 5, 3: 4 };
 /** Sävellajin etumerkkien leveys yksikköinä. */
 export const keySigWidth = (sf) => Math.abs(sf) * 9 + (sf ? 4 : 0);
 
-/** Piirrä sävellajin etumerkit avaimen perään. ctx: { Y, BOT, k } */
-export function drawKeySignature(c, sf, x0, { Y, BOT, k }, color) {
+/** Piirrä sävellajin etumerkit avaimen perään. ctx: { Y, BOT, k, staves (oletus molemmat) } */
+export function drawKeySignature(c, sf, x0, { Y, BOT, k, staves = ['G', 'F'] }, color) {
   const letters = keySignatureLetters(sf);
   const g = sf > 0 ? G.accidentalSharp : G.accidentalFlat;
-  for (const staff of ['G', 'F']) {
+  for (const staff of staves) {
     letters.forEach((letter, i) => {
       const oct = (sf > 0 ? SHARP_OCT : FLAT_OCT)[letter] - (staff === 'F' ? 2 : 0);
       const d = oct * 7 + letter - BOTTOM_DIA[staff];
