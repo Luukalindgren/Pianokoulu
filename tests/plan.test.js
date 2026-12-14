@@ -12,6 +12,13 @@ test('oletusohjelma: 5 min nuotinlukua, 10 min kappaletta, 2 min aikahaaste', ()
   assert.equal(totalMinutes(DEFAULT_PLAN), 17);
 });
 
+test('nuotinluvun vaiheet vastaavat sivun tilapainikkeita', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { STEP_TYPES } = await import('../js/plan.js');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const t of Object.values(STEP_TYPES)) if (t.mode) assert.ok(html.includes(`data-mode="${t.mode}"`), t.mode);
+});
+
 test('ohjelman korjaus', () => {
   assert.deepEqual(normalizePlan(null), DEFAULT_PLAN);
   assert.deepEqual(normalizePlan([]), DEFAULT_PLAN);

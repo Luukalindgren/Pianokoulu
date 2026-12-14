@@ -6,6 +6,8 @@
 export const STEP_TYPES = {
   play: { title: 'Nuotinluku: soita', view: 'drill', mode: 'play' },
   name: { title: 'Nuotinluku: nimeä', view: 'drill', mode: 'name' },
+  chord: { title: 'Nuotinluku: soinnut', view: 'drill', mode: 'chord' },
+  sight: { title: 'Prima vista', view: 'drill', mode: 'sight' },
   time: { title: 'Aikahaaste', view: 'drill', mode: 'time' },
   song: { title: 'Kappale', view: 'songs' },
 };
