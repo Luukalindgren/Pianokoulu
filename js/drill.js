@@ -4,6 +4,7 @@ import { G_CLEF, F_CLEF } from './clefs.js';
 import { NAT, isWhite, octave, name, fullName, naturals, diaOf, pc, BOTTOM_DIA, fmtS } from './music.js';
 import { onInput } from './input.js';
 import * as store from './storage.js';
+import { colors, onThemeChange } from './theme.js';
 
 export const LEVELS = [
   { title: '1. G-avain: viisi ensimmäistä', sub: 'C4–G4, keski-C:stä ylöspäin', pools: [['G', 60, 67]] },
@@ -15,7 +16,7 @@ export const LEVELS = [
 ];
 
 const NS = 'http://www.w3.org/2000/svg';
-const INK = '#1d1b19', OK = '#1f8a4c', BAD = '#c2372b', PAPER = '#fffdf8';
+let INK, OK, BAD, PAPER; // päivitetään teeman väreistä joka piirrolla
 const STAFF_X0 = 6, STAFF_X1 = 194, NOTE_X = 112, GHOST_X = 152;
 const CHALLENGE_MS = 60000;
 
@@ -88,6 +89,7 @@ export function createDrill({ keyboard, onPractice }) {
 
   function render(flash) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
+    ({ ink: INK, ok: OK, bad: BAD, paper: PAPER } = colors());
     const lv = LEVELS[st.level];
     if (lv.grand) {
       drawStaff('G');
@@ -368,6 +370,7 @@ export function createDrill({ keyboard, onPractice }) {
   buildLevels();
   updatePanel();
   setMode(st.mode);
+  onThemeChange(() => render());
 
   return {
     activate() { st.active = true; setKeyboardRange(); keyboard.setMarks(new Set()); },

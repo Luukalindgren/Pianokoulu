@@ -10,7 +10,7 @@ import { EAR_LEVELS, makeQuestion, isCorrect, describe, statKey } from './ear.js
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 const BARS = 4;
-const COLORS = { hyvä: '#1f8a4c', lähellä: '#c98a12', heikko: '#c2372b' };
+const COLORS = { hyvä: 'var(--ok)', lähellä: '#c98a12', heikko: 'var(--bad)' };
 
 export function createTrainers({ keyboard, onPractice }) {
   let active = false;
@@ -31,7 +31,8 @@ export function createTrainers({ keyboard, onPractice }) {
 
   function svgEl(tag, attrs, parent = svg) {
     const e = document.createElementNS(NS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    // Värit tyylinä, jotta CSS-muuttujat (tumma teema) toimivat
+    for (const k in attrs) if (k === 'fill' || k === 'stroke') e.style[k] = attrs[k]; else e.setAttribute(k, attrs[k]);
     parent.appendChild(e);
     return e;
   }
@@ -41,12 +42,12 @@ export function createTrainers({ keyboard, onPractice }) {
     svg.innerHTML = '';
     const beats = PATTERNS[r.pattern].beats;
     for (let b = 0; b <= BEATS_PER_BAR; b++) {
-      svgEl('line', { x1: beatX(b), x2: beatX(b), y1: 8, y2: 90, stroke: b % BEATS_PER_BAR ? '#e4dfd6' : '#b9b2a8', 'stroke-width': b % BEATS_PER_BAR ? 1 : 1.5 });
+      svgEl('line', { x1: beatX(b), x2: beatX(b), y1: 8, y2: 90, stroke: b % BEATS_PER_BAR ? 'var(--line)' : 'var(--grey)', 'stroke-width': b % BEATS_PER_BAR ? 1 : 1.5 });
     }
-    svgEl('line', { x1: X0, x2: X1, y1: 34, y2: 34, stroke: '#1d1b19', 'stroke-width': 1 });
+    svgEl('line', { x1: X0, x2: X1, y1: 34, y2: 34, stroke: 'var(--ink)', 'stroke-width': 1 });
     for (const b of beats) {
-      svgEl('circle', { cx: beatX(b), cy: 34, r: 7, fill: '#2f5d8a' });
-      const t = svgEl('text', { x: beatX(b), y: 18, 'text-anchor': 'middle', 'font-size': 12, fill: '#6f6a63' });
+      svgEl('circle', { cx: beatX(b), cy: 34, r: 7, fill: 'var(--accent)' });
+      const t = svgEl('text', { x: beatX(b), y: 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' });
       t.textContent = countLabel(b);
     }
     // Napautukset riveittäin tahdeittain: x = todellinen ajankohta tahdin sisällä
@@ -61,12 +62,12 @@ export function createTrainers({ keyboard, onPractice }) {
         if (row < 0 || row >= BARS) continue;
         const x = X0 + ((X1 - X0) * (rel - row * bar)) / bar;
         const off = hitAt.get(Math.round(t));
-        const col = off === undefined ? (result ? '#b9b2a8' : '#2f5d8a') : COLORS[grade(off)];
+        const col = off === undefined ? (result ? 'var(--grey)' : 'var(--accent)') : COLORS[grade(off)];
         svgEl('circle', { cx: x, cy: 54 + row * 10, r: 3.5, fill: col });
       }
     }
     if (r.run && r.run.cursor !== undefined) {
-      svgEl('line', { id: 'rCursor', x1: r.run.cursor, x2: r.run.cursor, y1: 8, y2: 90, stroke: '#2f5d8a', 'stroke-width': 2, opacity: 0.6 });
+      svgEl('line', { id: 'rCursor', x1: r.run.cursor, x2: r.run.cursor, y1: 8, y2: 90, stroke: 'var(--accent)', 'stroke-width': 2, opacity: 0.6 });
     }
   }
 
