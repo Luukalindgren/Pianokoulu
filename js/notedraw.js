@@ -47,7 +47,7 @@ export function drawKeySignature(c, sf, x0, { Y, BOT, k, staves = ['G', 'F'] }, 
 
 /**
  * Piirrä yhden viivaston tapahtumat.
- * ctx: { Y, BOT, k, xOf, colorOf(note), ink, names, staff, xMin, xMax }
+ * ctx: { Y, BOT, k, xOf, colorOf(note), ink, names, staff, xMin, xMax, fingers, fingerTop (sormitusten ylin sallittu y) }
  */
 export function drawEvents(c, events, ctx) {
   const { Y, BOT, k, xOf, staff, ink } = ctx;
@@ -158,7 +158,7 @@ export function drawEvents(c, events, ctx) {
 }
 
 /** Sormitusnumerot: G-avaimella nuottien yläpuolelle, F-avaimella alapuolelle. */
-function drawFingers(c, e, cx, yLo, yHi, { k, staff, Y, BOT, colorOf }) {
+function drawFingers(c, e, cx, yLo, yHi, { k, staff, Y, BOT, colorOf, fingerTop = -Infinity }) {
   const fs = e.notes.filter((n) => n.ref && n.ref.finger).sort((a, b) => b.dia - a.dia);
   if (!fs.length) return;
   const above = staff === 'G';
@@ -166,6 +166,8 @@ function drawFingers(c, e, cx, yLo, yHi, { k, staff, Y, BOT, colorOf }) {
   let y = above
     ? Math.min(yHi - (stemOut ? 38 : 10) * k, Y(BOT[staff] - 47))
     : Math.max(yLo + (stemOut ? 44 : 16) * k, Y(BOT[staff] + 12));
+  // sointumerkkirivi yläpuolella: ylin numero ei saa nousta sen päälle
+  if (above) y = Math.max(y, fingerTop + (fs.length - 1) * 10 * k);
   c.font = `700 ${9 * k}px -apple-system, sans-serif`;
   c.textAlign = 'center';
   const list = above ? fs.slice().reverse() : fs; // ylin numero ylimmälle nuotille

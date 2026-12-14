@@ -198,3 +198,29 @@ test('kirjasto: MusicXML-tuonti, lataus ja nimeäminen', async () => {
   assert.equal((await loadSong(id)).title, 'Uusi nimi');
   await deleteSong(id);
 });
+
+test('sointumerkit <harmony>-elementeistä', () => {
+  const harm = (step, alter, kind, bass = '', offset = '') =>
+    `<harmony><root><root-step>${step}</root-step>${alter ? `<root-alter>${alter}</root-alter>` : ''}</root><kind>${kind}</kind>${bass}${offset}</harmony>`;
+  const xml = score(
+    `<part id="P1">
+      <measure number="1">
+        <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+        ${harm('C', 0, 'major')}${pitchNote('E', 0, 4, 2)}
+        ${harm('A', 0, 'minor-seventh')}${pitchNote('E', 0, 4, 2)}
+      </measure>
+      <measure number="2">
+        ${harm('B', -1, 'dominant', '<bass><bass-step>D</bass-step></bass>')}${pitchNote('D', 0, 4, 2)}
+        ${harm('F', 1, 'diminished', '', '<offset>1</offset>')}${pitchNote('D', 0, 4, 2)}
+        ${harm('C', 0, 'none')}
+      </measure>
+    </part>`,
+    '<score-part id="P1"><part-name>Melodia</part-name></score-part>',
+  );
+  const s = musicXmlToSong(xml);
+  assert.deepEqual(s.chords, [
+    { b: 0, symbol: 'C' }, { b: 2, symbol: 'Am7' }, { b: 4, symbol: 'B7/D' }, { b: 7, symbol: 'Fisdim' },
+  ]);
+  // ilman sointumerkkejä kenttää ei ole
+  assert.equal(musicXmlToSong(score(`<part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>${pitchNote('C', 0, 4, 4)}</measure></part>`, '<score-part id="P1"/>')).chords, undefined);
+});

@@ -78,3 +78,8 @@ test('etumerkit kierron ensimmäisestä soinnusta', () => {
   assert.equal(guessSf(['Em7', 'A7']), 1);
   assert.equal(guessSf(['Fmaj7']), -1);
 });
+
+test('säestyskuvion sointumerkit tahtien alkuun', () => {
+  const s = accompSong({ pattern: 'block', hands: 'L', bpm: 80, chords: ['C', 'G7', 'Am', 'F/A'] });
+  assert.deepEqual(s.chords, [{ b: 0, symbol: 'C' }, { b: 4, symbol: 'G7' }, { b: 8, symbol: 'Am' }, { b: 12, symbol: 'F/A' }]);
+});
