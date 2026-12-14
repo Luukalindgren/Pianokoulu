@@ -84,7 +84,9 @@
           <div class="svbtns">
             <button class="primary" id="svStart">Aloita</button>
             <button id="svNew">Uusi melodia</button>
+            <button id="svTest">Prima vista -testi</button>
           </div>
+          <p class="muted svrating" id="svRating"></p>
         </div>
         <div class="banner" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
       </div>
@@ -393,6 +395,11 @@
       <h2>Ohjelmisto</h2>
       <p class="muted">Kappale tulee ohjelmistoon, kun soitat sen kokonaan vähintään 90 %:n tarkkuudella. Kertausväli kasvaa (1, 3, 7, 14, 30, 60 päivää), kun kertaus menee hyvin, ja palaa alkuun, jos tarkkuus jää alle 70 %:n.</p>
       <table class="tbl"><thead><tr><th>Kappale</th><th>Opittu</th><th>Seuraava kertaus</th></tr></thead><tbody id="pRep"></tbody></table>
+    </div>
+    <div class="card panel">
+      <h2>Prima vista -lukutaso</h2>
+      <svg class="readchart" id="pRead" role="img" aria-label="Lukutason kehitys"></svg>
+      <p class="muted" id="pReadInfo"></p>
     </div>
     <div class="card panel">
       <h2>Viimeksi soitetut kappaleet</h2>

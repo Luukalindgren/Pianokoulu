@@ -8,6 +8,7 @@ export const STEP_TYPES = {
   name: { title: 'Nuotinluku: nimeä', view: 'drill', mode: 'name' },
   chord: { title: 'Nuotinluku: soinnut', view: 'drill', mode: 'chord' },
   sight: { title: 'Prima vista', view: 'drill', mode: 'sight' },
+  sighttest: { title: 'Prima vista -testi', view: 'drill', mode: 'sight', event: 'pianokoulu:sighttest' },
   time: { title: 'Aikahaaste', view: 'drill', mode: 'time' },
   song: { title: 'Kappale', view: 'songs' },
   review: { title: 'Kertaa kappaleita', view: 'songs' },

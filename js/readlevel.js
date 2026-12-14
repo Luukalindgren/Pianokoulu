@@ -67,3 +67,70 @@ export function levelOptions(level, rng = Math.random, over = {}) {
     bpm,
   };
 }
+
+// ---------- Prima vista -testi ja lukutaso ----------
+// Testi on TEST_LEN lyhyttä harjoitusta. Taso nousee tai laskee jokaisen tuloksen mukaan, joten
+// testi hakeutuu omalle tasolle. Lukutaso on 100–1000: taso 1 ilman osumia = 100, taso 18 täydellisesti = 1000.
+
+export const TEST_LEN = 8;
+
+/** Yhden harjoituksen lukutasopisteet tasosta ja tuloksesta (0–100). */
+export function rating(level, score) {
+  const s = Math.max(0, Math.min(100, Number(score) || 0)) / 100;
+  return Math.round(100 + 50 * (clampLevel(level) - 1) + 50 * s);
+}
+
+/** Seuraavan harjoituksen taso: hyvä tulos nostaa, heikko laskee. */
+export function nextLevel(level, score) {
+  const d = score >= 95 ? 2 : score >= 85 ? 1 : score < 55 ? -1 : 0;
+  return clampLevel(level + d);
+}
+
+/** Aloita testi. history: aiemmat testit [{ d, rating, level }]; aloitetaan tasoa alempaa kuin viimeksi päästiin. */
+export function startTest(history = []) {
+  const last = history[history.length - 1];
+  return { level: last ? clampLevel(last.level - 1) : 1, results: [] };
+}
+
+/** Kirjaa harjoituksen tulos testiin ja siirry seuraavalle tasolle. Palauttaa kirjatun tuloksen. */
+export function recordResult(test, score) {
+  const r = { level: test.level, score, rating: rating(test.level, score) };
+  test.results.push(r);
+  test.level = nextLevel(test.level, score);
+  return r;
+}
+
+export const testDone = (test) => test.results.length >= TEST_LEN;
+
+/** Testin lukutaso: kahden ensimmäisen (lämmittely) jälkeisten tulosten keskiarvo. */
+export function testRating(results) {
+  if (!results.length) return 0;
+  const use = results.length > 3 ? results.slice(2) : results;
+  return Math.round(use.reduce((a, r) => a + r.rating, 0) / use.length);
+}
+
+/** Lisää valmis testi historiaan (enintään 100 viimeisintä). */
+export function addToHistory(history, test, date) {
+  const entry = { d: date, rating: testRating(test.results), level: test.level };
+  return [...history, entry].slice(-100);
+}
+
+/**
+ * Kuvaajan pisteet: x vasemmalta oikealle testien järjestyksessä, y lukutason mukaan.
+ * Asteikko pyöristetään sataan ja on vähintään 200 korkea.
+ */
+export function chartPoints(history, w, h, pad = 24) {
+  if (!history.length) return { pts: [], lo: 100, hi: 300 };
+  const vals = history.map((x) => x.rating);
+  let lo = Math.max(100, Math.floor(Math.min(...vals) / 100) * 100);
+  let hi = Math.min(1000, Math.ceil(Math.max(...vals) / 100) * 100);
+  if (hi - lo < 200) { hi = Math.min(1000, lo + 200); lo = Math.max(100, hi - 200); }
+  const n = history.length;
+  const pts = history.map((x, i) => ({
+    x: n === 1 ? w / 2 : pad + (i * (w - 2 * pad)) / (n - 1),
+    y: pad + ((hi - x.rating) * (h - 2 * pad)) / (hi - lo),
+    v: x.rating,
+    d: x.d,
+  }));
+  return { pts, lo, hi };
+}

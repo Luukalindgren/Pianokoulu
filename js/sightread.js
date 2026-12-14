@@ -144,7 +144,8 @@ export const tonicPc = (sf) => scalePcs(sf)[0];
 export function handRange(kind, hand, sf) {
   const pc = tonicPc(sf);
   const base = hand === 'L' ? 48 : 60;
-  const t = base + (pc > 7 ? pc - 12 : pc);
+  // oikea käsi keski-C:n ympärille, vasen niin, ettei viisisävelalue nouse F-avaimen yläpuolelle
+  const t = base + (pc > (hand === 'L' ? 4 : 7) ? pc - 12 : pc);
   if (kind === 'five') return [t, t + 7];
   if (kind === 'octave') return [t, t + 12];
   if (hand === 'L') return kind === 'ledger' ? [36, 64] : [40, 60];

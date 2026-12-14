@@ -103,6 +103,7 @@ export function createPlanView({ setView, openSong, nextReview = () => null }) {
     if (t.mode) {
       const b = document.querySelector(`#dModes button[data-mode=${t.mode}]`);
       if (b) b.click();
+      if (t.event) document.dispatchEvent(new Event(t.event));
     } else if (t.kind) {
       const b = document.querySelector(`#tKind button[data-kind=${t.kind}]`);
       if (b) b.click();

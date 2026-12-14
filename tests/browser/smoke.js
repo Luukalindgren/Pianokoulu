@@ -157,6 +157,13 @@ try {
     await page.select('#svHands', '');
     await page.select('#svKey', '');
     await page.click('#svNew');
+    // prima vista -testi: asetukset lukittuvat, lopetus palauttaa ne
+    await page.click('#svTest');
+    assert.match(await page.$eval('#svFeedback', (e) => e.textContent), /^Testi 1\/8 · taso 1/);
+    assert.ok(await page.$eval('#svLevel', (e) => e.disabled), 'asetukset eivät lukittuneet testiin');
+    assert.equal(await page.$eval('#svTest', (e) => e.textContent), 'Lopeta testi');
+    await page.click('#svTest');
+    assert.ok(await page.$eval('#svLevel', (e) => !e.disabled));
     await page.click('#dModes button[data-mode=play]');
     assert.ok(await page.$eval('.drillonly', (e) => getComputedStyle(e).display !== 'none'), 'paneelit eivät palanneet');
   });
@@ -485,6 +492,13 @@ try {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
     assert.equal(await page.$$eval('#pDays .daycol', (e) => e.length), 14);
+    assert.match(await page.$eval('#pReadInfo', (e) => e.textContent), /Ei vielä testejä/);
+    await page.evaluate(() => localStorage.setItem('pianokoulu.readTests', JSON.stringify([{ d: '2026-12-01', rating: 310, level: 5 }, { d: '2026-12-08', rating: 365, level: 6 }])));
+    await page.click('nav.tabs button[data-view=drill]');
+    await page.click('nav.tabs button[data-view=progress]');
+    await sleep(100);
+    assert.equal(await page.$$eval('#pRead circle', (e) => e.length), 2);
+    assert.match(await page.$eval('#pReadInfo', (e) => e.textContent), /Viimeisin 365 .*\+55/);
   });
 
   assert.deepEqual(errors, [], 'selaimen virheitä');
