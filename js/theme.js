@@ -31,7 +31,7 @@ export function colors() {
   const v = (n) => s.getPropertyValue(n).trim();
   cache = {
     ink: v('--ink'), paper: v('--paper'), bg: v('--bg'), grey: v('--grey'), bar: v('--bar'),
-    ok: v('--ok'), bad: v('--bad'), accent: v('--accent'), fallBg: v('--fall-bg'),
+    ok: v('--ok'), bad: v('--bad'), early: v('--early'), late: v('--late'), short: v('--short'), accent: v('--accent'), fallBg: v('--fall-bg'),
     R: v('--hand-r'), L: v('--hand-l'),
   };
   return cache;
