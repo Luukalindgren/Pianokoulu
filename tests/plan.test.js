@@ -17,6 +17,7 @@ test('nuotinluvun vaiheet vastaavat sivun tilapainikkeita', async () => {
   const { STEP_TYPES } = await import('../js/plan.js');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   for (const t of Object.values(STEP_TYPES)) if (t.mode) assert.ok(html.includes(`data-mode="${t.mode}"`), t.mode);
+  for (const t of Object.values(STEP_TYPES)) if (t.kind) assert.ok(html.includes(`data-kind="${t.kind}"`), t.kind);
 });
 
 test('ohjelman korjaus', () => {

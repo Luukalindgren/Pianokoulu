@@ -103,6 +103,9 @@ export function createPlanView({ setView, openSong, nextReview = () => null }) {
     if (t.mode) {
       const b = document.querySelector(`#dModes button[data-mode=${t.mode}]`);
       if (b) b.click();
+    } else if (t.kind) {
+      const b = document.querySelector(`#tKind button[data-kind=${t.kind}]`);
+      if (b) b.click();
     } else if (s.type === 'song') {
       const id = s.song || store.load('lastSong', null);
       if (id && listSongs().some((x) => x.id === id)) openSong(id);

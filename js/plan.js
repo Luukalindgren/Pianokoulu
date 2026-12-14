@@ -11,6 +11,7 @@ export const STEP_TYPES = {
   time: { title: 'Aikahaaste', view: 'drill', mode: 'time' },
   song: { title: 'Kappale', view: 'songs' },
   review: { title: 'Kertaa kappaleita', view: 'songs' },
+  tech: { title: 'Tekniikka', view: 'train', kind: 'tech' },
 };
 
 export const DEFAULT_PLAN = [
