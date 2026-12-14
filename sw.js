@@ -5,7 +5,10 @@ self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Pianonäytteet tallentaa audio.js omaan välimuistiinsa, joten niitä ei kopioida tänne.
+  if (url.pathname.includes('/audio/piano/')) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {
