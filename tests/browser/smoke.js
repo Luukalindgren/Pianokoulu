@@ -171,6 +171,20 @@ try {
     await sleep(500);
     await page.click('#sMode button[data-v=tempo]');
     await page.click('#sView button[data-v=staff]');
+    // Esisyke: tempotilassa ensin laskenta 1-2-3-4
+    assert.equal(await page.$eval('#sCountIn', (e) => e.checked), true);
+    await page.click('#sPlay');
+    await sleep(250);
+    assert.equal(await page.$eval('#sView', (e) => e.dataset.count), '1');
+    await page.click('#sPlay');
+    await page.$eval('#sCountIn', (e) => e.click());
+    await page.click('#sMode button[data-v=wait]');
+    await page.click('#sMode button[data-v=tempo]');
+    await page.click('#sPlay');
+    await sleep(250);
+    assert.equal(await page.$eval('#sView', (e) => e.dataset.count), '0');
+    await page.click('#sPlay');
+    await page.$eval('#sCountIn', (e) => e.click());
     await page.click('#sBack');
     const cards = await page.$$('.songmain');
     assert.ok(cards.length >= 20, 'kirjasto tai klassikot puuttuvat');

@@ -14,6 +14,7 @@ import { layoutStaff, beatToSec, keyName } from './notation.js';
 import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 import * as trouble from './trouble.js';
 import * as dyn from './dynamics.js';
+import { spbAt, beatsOf, leadIn, countBeat } from './countin.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
@@ -41,6 +42,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     keysHint: store.load('songKeysHint', true),
     names: store.load('songNames', false),
     metro: store.load('songMetro', false),
+    countIn: store.load('songCountIn', true),
+    count: -1,
     rhythm: store.load('songRhythm', true),
     fingers: store.load('songFingers', true),
     editing: false,
@@ -137,8 +140,9 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     if (S.editing) startEditing(false);
     const a = loopStart(), b = loopEnd();
     for (const n of S.notes) if (n.t >= a - 0.001 && n.t < b) n.st = 0;
-    // Tempotilassa yhden tahdin esilaskenta
-    S.time = a - (S.mode === 'tempo' ? beatSec() * beatsPerBar() : S.mode === 'wait' ? 0.6 : 1.0);
+    // Tempotilassa yhden tahdin esisyke (jos päällä)
+    S.time = a - (useCountIn() ? leadIn(countSpb(), beatsPerBar()) : S.mode === 'wait' ? 0.6 : 1.0);
+    S.count = -1;
     S.ptr = lowerBound(S.time);
     S.judge = lowerBound(a - 0.001);
     S.stepIdx = S.steps.findIndex((s) => s.t >= a - 0.001);
@@ -163,10 +167,31 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     if (S.playing) advance(dt);
     updateMarks();
     if (S.view === 'staff') drawStaff(); else drawFall();
+    drawCount();
+  }
+
+  /** Esisykkeen numero (1-2-3-4) näkymän keskelle. */
+  function drawCount() {
+    $('sView').dataset.count = S.playing ? S.count + 1 : 0; // testejä varten
+    if (S.count < 0 || !S.playing) return;
+    const cv = S.view === 'staff' ? staffCv : fallCv, c = S.view === 'staff' ? sctx : fctx;
+    const W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    c.save();
+    c.font = `700 ${Math.round(Math.min(W, H) * 0.35)}px system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.globalAlpha = 0.85;
+    c.fillStyle = S.count === 0 ? COL.accent : COL.ink;
+    c.fillText(String(S.count + 1), W / 2, H / 2);
+    c.restore();
   }
 
   function beatSec() { return 60 / (S.song.bpm || 120); }
-  function beatsPerBar() { return parseInt(S.song.timeSig, 10) || 4; }
+  function beatsPerBar() { return beatsOf(S.song.timeSig); }
+  const useCountIn = () => S.mode === 'tempo' && S.countIn;
+  /** Esisykkeen iskun pituus silmukan (tai kappaleen) alkukohdan tempossa. */
+  function countSpb() { return spbAt(S.song.tmap, loopStart(), beatSec()); }
 
   function advance(dt) {
     const prev = S.time;
@@ -178,13 +203,20 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     }
     S.time = nt;
 
-    // Esilaskenta ja metronomi
-    if (S.mode !== 'wait' || S.metro) {
-      const b = beatSec();
-      const bi = Math.floor((S.time + 1e-6) / b), bp = Math.floor((prev + 1e-6) / b);
-      if (bi !== bp && (S.metro || (S.mode === 'tempo' && S.time < loopStart()))) {
+    // Esisyke: korostettu ykkönen ja iso numero ruudulla
+    const counting = useCountIn() && S.time < loopStart();
+    if (counting) {
+      const k = countBeat(S.time, loopStart(), countSpb(), beatsPerBar());
+      if (k !== S.count && k >= 0) audio.click(k === 0);
+      S.count = k;
+    } else {
+      S.count = -1;
+      // Metronomi
+      if (S.metro) {
+        const b = beatSec();
+        const bi = Math.floor((S.time + 1e-6) / b), bp = Math.floor((prev + 1e-6) / b);
         const n = beatsPerBar();
-        audio.click(((bi % n) + n) % n === 0);
+        if (bi !== bp && S.time >= loopStart() - 1e-6) audio.click(((bi % n) + n) % n === 0);
       }
     }
 
@@ -760,6 +792,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   toggle('sKeysHint', 'songKeysHint', 'keysHint');
   toggle('sNames', 'songNames', 'names', () => keyboard.setShowNames(S.names));
   toggle('sMetro', 'songMetro', 'metro');
+  toggle('sCountIn', 'songCountIn', 'countIn', () => { if (!S.playing && S.song) reset(); });
   toggle('sRhythm', 'songRhythm', 'rhythm');
   toggle('sFingers', 'songFingers', 'fingers');
   toggle('sDynamics', 'songDynamics', 'dynOn', () => showDyn('', ''));
