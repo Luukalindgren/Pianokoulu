@@ -158,7 +158,7 @@ käytetään, kun avainta ei ole.
 | `theme` | `auto` / `light` / `dark` | Teema. |
 | `sound` | totuusarvo | Äänet päällä. |
 | `songMode`, `songHands`, `songView`, `songZoom` | | Kappaleharjoittelun tila (`wait`/`tempo`/`listen`), kädet (`R`/`L`/`B`), näkymä (`staff`/`fall`) ja zoomaus (kerroin). |
-| `songAccomp`, `songKeysHint`, `songNames`, `songMetro`, `songCountIn`, `songRhythm`, `songFingers`, `songDynamics`, `songAutoTempo` | totuusarvo | Kappaleharjoittelun valinnat. |
+| `songAccomp`, `songKeysHint`, `songNames`, `songMetro`, `songCountIn`, `songRhythm`, `songFingers`, `songDynamics`, `songAutoTempo`, `songChordSyms` | totuusarvo | Kappaleharjoittelun valinnat. |
 
 ## Testitapaukset datana
 
