@@ -67,7 +67,7 @@ Tietokoneella näppäimet `A S D F G H J K` soittavat valkoiset koskettimet ja `
 | `js/audio.js` | Syntetisaattori ruudun koskettimille ja säestykselle |
 | `js/music.js` | Nuottiapurit (suomalaiset nimet: H = englannin B, B = B♭) |
 | `js/clefs.js` | Nuottiavaimet SVG-polkuina |
-| `IDEAS.md` | Kehitysideat |
+| `CLAUDE.md` | Työtavat (PR:t, issuet ja labelit) |
 
 Nuottiavainten muodot ovat Bravura-fontista (Steinberg, SIL Open Font License 1.1).
 
