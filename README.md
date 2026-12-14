@@ -47,9 +47,20 @@ python3 -m http.server 8000
 
 Tietokoneella näppäimet `A S D F G H J K` soittavat valkoiset koskettimet ja `W E T Y U` mustat. `Z`/`X` vaihtaa oktaavia.
 
+### Testit
+
+```
+npm install
+npm test              # yksikkötestit (Node)
+npm run check         # moduulit kääntyvät ja dist/ on ajan tasalla
+npm run test:browser  # savutesti Chromella
+```
+
+GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
+
 ### Yhden tiedoston versio
 
-`node tools/build-single.mjs` (vaatii `npm i esbuild`) tekee tiedoston `dist/pianokoulu.html`, joka toimii ilman palvelinta.
+`npm run build` tekee tiedoston `dist/pianokoulu.html`, joka toimii ilman palvelinta.
 
 ### Tiedostot
 
