@@ -9,6 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
+<script>/* teema ennen ensimmäistä piirtoa, ettei sivu välähdä */try{var t=JSON.parse(localStorage.getItem('pianokoulu.theme')||'"auto"');if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header class="top">
@@ -74,6 +75,8 @@
         <h2>Asetukset</h2>
         <label class="row">Näytä nuotin nimi (vihje)
           <span class="switch"><input type="checkbox" id="dHints"><span></span></span></label>
+        <label class="row">Teema
+          <select id="themeSel"><option value="auto">Järjestelmän mukaan</option><option value="light">Vaalea</option><option value="dark">Tumma</option></select></label>
         <label class="row">Ääni ruudun koskettimille
           <span class="switch"><input type="checkbox" id="soundToggle" checked><span></span></span></label>
         <div class="note">Tietokoneella näppäimet A S D F G H J K soittavat valkoiset koskettimet ja W E T Y U mustat. Z ja X vaihtavat oktaavia (nyt <b id="octNow">4</b>).
