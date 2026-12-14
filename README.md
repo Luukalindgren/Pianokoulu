@@ -13,7 +13,7 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 
 **Kappaleet**:
 
-- Valmiina muutama harjoituskappale ja voit **tuoda omia MIDI-tiedostoja** (.mid). Ne tallentuvat selaimeen.
+- Valmiina muutama harjoituskappale ja voit **tuoda omia MIDI-tiedostoja** (.mid) tai **MusicXML-nuotteja** (.musicxml, .mxl, esim. MuseScoresta). Ne tallentuvat selaimeen. MusicXML:stä tulevat oikeat nuottiarvot, tahdit ja tempo; toistomerkit soitetaan kertaalleen läpi.
 - **Odota**: kappale etenee ja pysähtyy jokaiseen nuottiin tai sointuun, kunnes soitat sen.
 - **Tempo**: kappale etenee valitulla tempolla (25–150 %), osumat ja ohitukset lasketaan. Alussa tahdin esilaskenta.
 - **Kuuntele**: sivu soittaa kappaleen ja näyttää koskettimet.
@@ -73,6 +73,7 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/practice.js` | Kappaleharjoittelu ja sen piirto |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
 | `js/midifile.js` | MIDI-tiedostojen lukija |
+| `js/musicxml.js` | MusicXML-lukija (.musicxml, .xml, .mxl) |
 | `js/input.js` | Web MIDI, tietokoneen näppäimet |
 | `js/keyboard.js` | Ruudun koskettimisto |
 | `js/audio.js` | Syntetisaattori ruudun koskettimille ja säestykselle |

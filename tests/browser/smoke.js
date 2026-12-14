@@ -93,6 +93,27 @@ try {
     await sleep(200);
   });
 
+  await step('kappaleet: MusicXML-tuonti', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pk-'));
+    const file = join(dir, 'nuotti.musicxml');
+    const n = (step, oct) => `<note><pitch><step>${step}</step><octave>${oct}</octave></pitch><duration>1</duration></note>`;
+    await writeFile(file, `<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>XML-testi</work-title></work>
+      <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+      <part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      ${n('C', 4)}${n('D', 4)}${n('E', 4)}${n('F', 4)}</measure></part></score-partwise>`);
+    await page.click('#sBack');
+    await (await page.$('#sFile')).uploadFile(file);
+    await sleep(400);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'XML-testi');
+    await page.click('#sMode button[data-v=wait]');
+    await sleep(100);
+    await page.keyboard.press('a'); // C4
+    await sleep(300);
+    assert.match(await page.$eval('#sInfo', (e) => e.textContent), /oikein 1/);
+    await page.click('#sBack');
+    assert.match(await page.$eval('#sList', (e) => e.textContent), /Oma MusicXML-tiedosto/);
+  });
+
   await step('edistyminen', async () => {
     await page.click('nav.tabs button[data-view=progress]');
     await sleep(100);
