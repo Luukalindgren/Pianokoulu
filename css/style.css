@@ -169,6 +169,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 .songmain { flex: 1; text-align: left; border: 0; background: none; padding: 6px 8px; }
 .songmain b { display: block; font-size: 16px; }
 .songmain small { color: var(--muted); font-size: 13px; }
+.duebadge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px; background: var(--accent); color: var(--paper); font-size: 11px; font-weight: 600; vertical-align: 2px; }
+.duenote { margin: 0 0 8px; font-size: 14px; }
+.duenote:empty { display: none; }
 .iconbtn { font-size: 12px; padding: 4px 8px; align-self: center; color: var(--muted); }
 .error { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-size: 14px; }
 .error.show { display: block; }
@@ -266,3 +269,4 @@ nav.tabs button { white-space: nowrap; flex: none; }
 .planbar.over .pbclock { color: var(--ok); }
 .pbmsg { font-size: 14px; font-weight: 600; }
 .pbbtns { margin-left: auto; display: flex; gap: 6px; }
+.tbl tr.due td { font-weight: 600; }
