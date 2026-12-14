@@ -9,6 +9,8 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - **Soita**: viivastolla näkyy yksi nuotti, soita se. Väärä kosketin näytetään punaisena viivastolla, ja sivu jää odottamaan oikeaa.
 - **Nimeä**: valitse nuotin nimi (C D E F G A H). Toimii ilman pianoa.
 - **Aikahaaste**: montako nuottia ehdit soittaa 60 sekunnissa. Ennätys tallentuu tasoittain.
+- **Soinnut**: intervallit (sekunnista oktaaviin) tai C-duurin perussoinnut viivastolla. Soita sävelet yhtä aikaa tai yksi kerrallaan, tai valitse nimi napeista.
+- **Prima vista**: lyhyt satunnainen melodia tason nuottialueelta, joka soitetaan kerran läpi pysähtymättä. Lopuksi näet oikeiden määrän, keston ja pisimmän tauon.
 - Hitaimmat nuotit -lista, ja hitaat nuotit tulevat vastaan useammin.
 
 **Kappaleet**:
