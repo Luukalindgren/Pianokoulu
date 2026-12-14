@@ -10,7 +10,7 @@ import puppeteer from 'puppeteer-core';
 import { track, midiFile, tempo, on, off } from '../helpers.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg' };
 
 const server = http.createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -40,6 +40,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('dialog', (d) => d.accept());
+  const samples = [];
+  page.on('response', (r) => { if (r.url().includes('/audio/piano/')) samples.push(r.status()); });
   await page.setViewport({ width: 1200, height: 860 });
   await page.goto(url, { waitUntil: 'networkidle0' });
   await page.evaluate(() => localStorage.clear());
@@ -53,6 +55,18 @@ try {
     const fb = await page.$eval('#dFeedback', (e) => e.textContent.trim());
     assert.ok(fb.length > 1, 'palaute puuttuu');
     assert.ok(await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length >= 2), 'nuotti puuttuu');
+  });
+
+  await step('pianonäytteet latautuvat', async () => {
+    for (let i = 0; i < 50 && samples.length < 30; i++) await sleep(100);
+    assert.equal(samples.length, 30, 'näytteitä ei ladattu');
+    assert.ok(samples.every((s) => s === 200), 'näytteen lataus epäonnistui');
+    let ready = 0;
+    for (let i = 0; i < 50 && ready < 30; i++) {
+      ready = await page.evaluate(() => import('./js/audio.js').then((m) => m.samplesReady()));
+      if (ready < 30) await sleep(100);
+    }
+    assert.equal(ready, 30, 'näytteiden purku epäonnistui');
   });
 
   await step('nuotinluku: kaikki tavat ja tasot', async () => {

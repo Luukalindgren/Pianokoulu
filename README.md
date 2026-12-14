@@ -75,12 +75,16 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/midifile.js` | MIDI-tiedostojen lukija |
 | `js/input.js` | Web MIDI, tietokoneen näppäimet |
 | `js/keyboard.js` | Ruudun koskettimisto |
-| `js/audio.js` | Syntetisaattori ruudun koskettimille ja säestykselle |
+| `js/audio.js` | Pianoääni ruudun koskettimille ja säestykselle (näytteet, varalla syntetisaattori) |
+| `js/samples.js` | Pianonäytteiden valinta ja toistonopeus |
+| `audio/piano/` | Pianonäytteet (ladataan kerran selaimen välimuistiin) |
 | `js/music.js` | Nuottiapurit (suomalaiset nimet: H = englannin B, B = B♭) |
 | `js/clefs.js` | Nuottiavaimet SVG-polkuina |
 | `CLAUDE.md` | Työtavat (PR:t, issuet ja labelit) |
 
 Nuottiavainten muodot ovat Bravura-fontista (Steinberg, SIL Open Font License 1.1).
+
+Pianoääni on Salamander Grand Piano -näytteistä (Alexander Holm, CC BY 3.0), katso `audio/piano/LUEMINUT.md`.
 
 ## Lisenssi
 
