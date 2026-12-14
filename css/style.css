@@ -301,7 +301,6 @@ nav.tabs button { white-space: nowrap; flex: none; }
 .ltasks .ltinfo { flex: 1; display: flex; flex-direction: column; }
 .ltasks .ltinfo small { font-size: 12px; }
 
-<<<<<<< HEAD
 /* Viikkotavoite ja merkit */
 .weekgoal { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .weekgoal .wgbar { width: 44px; height: 6px; border-radius: 3px; background: var(--well); overflow: hidden; }
@@ -323,7 +322,6 @@ nav.tabs button { white-space: nowrap; flex: none; }
 .badge.earned { border-color: var(--accent); background: var(--accent-soft); }
 .toast { position: fixed; left: 50%; top: 12px; transform: translate(-50%, -150%); z-index: 50; padding: 10px 16px; border-radius: 12px; background: var(--accent); color: var(--paper); font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.18); transition: transform .3s; pointer-events: none; max-width: calc(100% - 24px); }
 .toast.show { transform: translate(-50%, 0); }
-=======
 /* Tekniikkatreeni */
 .techopts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
 .techkeys { grid-template-columns: repeat(6, 1fr); }
@@ -340,4 +338,3 @@ nav.tabs button { white-space: nowrap; flex: none; }
 .cchart .cbar.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
 .cchart .cbar.ok { border-color: var(--ok); color: var(--ok); }
 .cchart .cbar.bad { border-color: var(--bad); color: var(--bad); }
->>>>>>> origin/main
