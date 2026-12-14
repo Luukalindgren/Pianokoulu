@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { parseXml, musicXmlToSong, readMusicXml, isMusicXml } from '../js/musicxml.js';
-import { packSong, unpackSong } from '../js/songs.js';
+import { importFile, listSongs, loadSong, renameSong, deleteSong } from '../js/songs.js';
 import { close } from './helpers.js';
 
 const score = (parts, partList, extra = '') => `<?xml version="1.0" encoding="UTF-8"?>
@@ -177,13 +177,19 @@ test('MIDI-tiedosto ei ole MusicXML', async () => {
   assert.equal(await readMusicXml(new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6]).buffer), null);
 });
 
-test('tallennusmuoto säilyttää kappaleen', () => {
-  const xml = score(`<part id="P1"><measure number="1"><attributes><divisions>3</divisions><key><fifths>2</fifths></key></attributes>${pitchNote('D', 0, 4, 1, '<notations><technical><fingering>2</fingering></technical></notations>')}${pitchNote('E', 0, 4, 11)}</measure></part>`, '<score-part id="P1"><part-name>P</part-name></score-part>');
-  const song = musicXmlToSong(xml, 'x');
-  const back = unpackSong(JSON.parse(JSON.stringify(packSong(song))), 'x');
-  assert.equal(back.notes.length, 2);
-  assert.equal(back.notes[0].f, 2);
-  assert.equal(back.keySig, 2);
-  assert.equal(back.parts[0].hand, 'S');
-  assert.ok(Math.abs(back.duration - song.duration) < 0.002);
+test('kirjasto: MusicXML-tuonti, lataus ja nimeäminen', async () => {
+  globalThis.localStorage ??= (() => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; })();
+  const xml = score(`<part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>2</fifths></key></attributes>${pitchNote('D', 0, 4, 1, '<notations><technical><fingering>2</fingering></technical></notations>')}${pitchNote('E', 0, 4, 3)}</measure></part>`, '<score-part id="P1"><part-name>P</part-name></score-part>', '<work><work-title>Nuotin nimi</work-title></work>');
+  const buf = new TextEncoder().encode(xml).buffer;
+  const id = await importFile({ name: 'tiedosto.musicxml', arrayBuffer: async () => buf });
+  const item = listSongs().find((s) => s.id === id);
+  assert.equal(item.title, 'Nuotin nimi');
+  assert.equal(item.sub, 'Oma MusicXML-tiedosto');
+  const song = await loadSong(id);
+  assert.equal(song.notes.length, 2);
+  assert.equal(song.notes[0].f, 2);
+  assert.equal(song.keySig, 2);
+  renameSong(id, 'Uusi nimi');
+  assert.equal((await loadSong(id)).title, 'Uusi nimi');
+  await deleteSong(id);
 });

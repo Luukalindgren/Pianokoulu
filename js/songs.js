@@ -3,6 +3,7 @@ import { parseNoteName } from './music.js';
 import { parseMidi, midiToSong, finishSong } from './midifile.js';
 import { readMusicXml, musicXmlToSong } from './musicxml.js';
 import * as store from './storage.js';
+import * as db from './db.js';
 
 // Merkintä: "C4" = yksi isku, "C4/2" = kaksi iskua, "C4+E4/2" = sointu, "r/1" = tauko. "|" on vain luettavuutta varten.
 const BUILTIN = [
@@ -92,60 +93,65 @@ function fromB64(b64) {
 }
 
 export function listSongs() {
-  const own = store.load('songs', []).map((s) => ({ id: s.id, title: s.title, sub: s.song ? 'Oma MusicXML-tiedosto' : 'Oma MIDI-tiedosto', own: true }));
+  const own = store.load('songs', []).map((s) => ({ id: s.id, title: s.title, sub: s.kind === 'xml' ? 'Oma MusicXML-tiedosto' : 'Oma MIDI-tiedosto', own: true }));
   return [...own, ...BUILTIN.map((b) => ({ id: b.id, title: b.title, sub: b.sub, own: false }))];
 }
 
-export function loadSong(id) {
+/**
+ * Tuotujen kappaleiden tiedot ovat localStoragessa (nimi, päiväys, kädet) ja itse
+ * MIDI-tiedostot IndexedDB:ssä, koska localStoragen raja (noin 5 Mt) täyttyy nopeasti.
+ * Vanhat, localStorageen base64:nä tallennetut tiedostot siirretään IndexedDB:hen.
+ */
+export async function migrate() {
+  const list = store.load('songs', []);
+  let changed = false;
+  for (const rec of list) {
+    if (!rec.data) continue;
+    try {
+      await db.put(rec.id, fromB64(rec.data));
+      if (await db.get(rec.id)) { delete rec.data; changed = true; }
+    } catch (e) { /* jätetään localStorageen */ }
+  }
+  if (changed) store.save('songs', list);
+}
+
+export async function loadSong(id) {
   const b = BUILTIN.find((x) => x.id === id);
   if (b) { const s = buildBuiltin(b); s.id = id; return s; }
   const rec = store.load('songs', []).find((x) => x.id === id);
   if (!rec) throw new Error('Kappaletta ei löytynyt.');
-  const song = rec.song ? unpackSong(rec.song, rec.title) : midiToSong(parseMidi(fromB64(rec.data)), rec.title);
+  const buf = rec.data ? fromB64(rec.data) : await db.get(id);
+  if (!buf) throw new Error('Kappaleen tiedosto puuttuu tästä selaimesta.');
+  const song = await parseFile(buf, rec.title);
   song.id = id;
+  song.title = rec.title; // MusicXML:n oma otsikko ei ohita käyttäjän antamaa nimeä
   if (rec.hands) song.parts.forEach((p, i) => { if (rec.hands[i]) p.hand = rec.hands[i]; });
   return song;
 }
 
-// MusicXML-kappaleet tallennetaan valmiiksi muunnettuina (XML on kookas ja .mxl:n purku asynkronista).
-const r3 = (x) => Math.round(x * 1000) / 1000;
-export function packSong(song) {
-  return {
-    notes: song.notes.map((n) => {
-      const o = { m: n.m, t: r3(n.t), d: r3(n.d), v: n.v, part: n.part };
-      if (n.f) o.f = n.f;
-      return o;
-    }),
-    parts: song.parts.map((p) => ({ name: p.name, avg: p.avg, count: p.count })),
-    bars: song.bars.map(r3),
-    bpm: song.bpm,
-    timeSig: song.timeSig,
-    keySig: song.keySig,
-  };
-}
-export function unpackSong(packed, title) {
-  const song = JSON.parse(JSON.stringify(packed));
-  song.title = title;
-  if (song.keySig === undefined || song.keySig === null) delete song.keySig;
-  return finishSong(song);
+/** Jäsennä tuotu tiedosto kappaleeksi: MusicXML (myös pakattu .mxl) tai MIDI. Heittää virheen jos tiedosto on rikki. */
+export async function parseFile(buf, title) {
+  const xml = await readMusicXml(buf);
+  const song = xml !== null ? musicXmlToSong(xml, title) : midiToSong(parseMidi(buf), title);
+  song.kind = xml !== null ? 'xml' : 'midi';
+  return song;
 }
 
 /** Tuo MIDI- tai MusicXML-tiedosto kirjastoon. Palauttaa uuden kappaleen id:n. */
 export async function importFile(file) {
   const buf = await file.arrayBuffer();
   const fileTitle = file.name.replace(/\.(mid|midi|kar|musicxml|mxl|xml)$/i, '');
-  const xml = await readMusicXml(buf);
-  let rec;
-  // heittää virheen jos tiedosto on rikki
-  const song = xml !== null ? musicXmlToSong(xml, fileTitle) : midiToSong(parseMidi(buf), fileTitle);
-  if (!song.notes.length) throw new Error('Tiedostossa ei ole soitettavia nuotteja.');
-  const id = 'm-' + Date.now().toString(36);
+  const song = await parseFile(buf, fileTitle);
   const title = song.title || fileTitle;
-  if (xml !== null) rec = { id, title, song: packSong(song), added: store.today() };
-  else rec = { id, title, data: toB64(buf), added: store.today() };
+  if (!song.notes.length) throw new Error('Tiedostossa ei ole soitettavia nuotteja.');
+  const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  try { await db.put(id, buf); }
+  catch (e) { throw new Error('Tallennustila on täynnä. Poista jokin vanha kappale.'); }
   const list = store.load('songs', []);
+  const rec = { id, title, added: store.today() };
+  if (song.kind === 'xml') rec.kind = 'xml';
   list.unshift(rec);
-  if (!store.save('songs', list)) throw new Error('Tallennustila on täynnä. Poista jokin vanha kappale.');
+  if (!store.save('songs', list)) { await db.del(id); throw new Error('Kappalelistan tallennus epäonnistui.'); }
   return id;
 }
 
@@ -157,8 +163,23 @@ export function saveHands(id, parts) {
   store.save('songs', list);
 }
 
-export function deleteSong(id) {
+export async function deleteSong(id) {
   store.save('songs', store.load('songs', []).filter((x) => x.id !== id));
+  try { await db.del(id); } catch (e) { /* ei haittaa */ }
+}
+
+/** Varmuuskopiota varten: omat MIDI- ja MusicXML-tiedostot base64:nä. */
+export async function exportFiles() {
+  const out = {};
+  for (const rec of store.load('songs', [])) {
+    const buf = rec.data ? fromB64(rec.data) : await db.get(rec.id);
+    if (buf) out[rec.id] = toB64(buf);
+  }
+  return out;
+}
+
+export async function importBackupFiles(files) {
+  for (const id in files) await db.put(id, fromB64(files[id]));
 }
 
 export function renameSong(id, title) {

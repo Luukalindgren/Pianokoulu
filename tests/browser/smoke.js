@@ -78,6 +78,18 @@ try {
     assert.match(info, /oikein 1/);
   });
 
+  await step('kappaleet: tuotu kappale säilyy uudelleenlatauksen yli', async () => {
+    await page.reload({ waitUntil: 'networkidle0' });
+    await page.click('nav.tabs button[data-view=songs]');
+    if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
+    await sleep(300);
+    const titles = await page.$$eval('.songmain b', (e) => e.map((x) => x.textContent));
+    assert.ok(titles.includes('testikappale'), 'tuotu kappale puuttuu');
+    await page.click('.songmain');
+    await sleep(300);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'testikappale');
+  });
+
   await step('kappaleet: näkymät ja tilat', async () => {
     await page.click('#sView button[data-v=fall]');
     await sleep(200);
@@ -112,6 +124,17 @@ try {
     assert.match(await page.$eval('#sInfo', (e) => e.textContent), /oikein 1/);
     await page.click('#sBack');
     assert.match(await page.$eval('#sList', (e) => e.textContent), /Oma MusicXML-tiedosto/);
+  });
+
+  await step('tumma teema', async () => {
+    await page.click('nav.tabs button[data-view=drill]');
+    await page.select('#themeSel', 'dark');
+    await sleep(100);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    assert.notEqual(bg, 'rgb(243, 239, 232)');
+    await page.screenshot({ path: join(tmpdir(), 'pk-dark.png') });
+    await page.select('#themeSel', 'auto');
   });
 
   await step('edistyminen', async () => {
