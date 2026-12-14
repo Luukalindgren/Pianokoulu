@@ -42,11 +42,21 @@ export function estimateKey(notes) {
   return best;
 }
 
-/** Kirjoitusasu: { letter 0–6, acc -1/0/1, dia (diatoninen askel, C4 = 28) }. */
-export function spell(m, sf = 0) {
+/**
+ * Kirjoitusasu: { letter 0–6, acc -1/0/1, dia (diatoninen askel, C4 = 28) }.
+ * hint = haluttu nuottikirjain 0–6 (esim. harmonisen mollin Eis), käytetään jos se on puolisävelaskeleen päässä.
+ */
+export function spell(m, sf = 0, hint) {
   const pc = ((m % 12) + 12) % 12;
   const keyAcc = keyAccidentals(sf);
   let letter, acc;
+  if (hint !== undefined) {
+    const d = ((pc - LETTER_PC[hint] + 18) % 12) - 6; // -6…5
+    if (d >= -1 && d <= 1) {
+      const octave = Math.floor((m - d) / 12) - 1;
+      return { letter: hint, acc: d, dia: octave * 7 + hint };
+    }
+  }
   // sävellajin oma sävel kirjoitetaan sävellajin mukaan
   const own = LETTER_PC.findIndex((p, i) => (((p + keyAcc[i]) % 12) + 12) % 12 === pc);
   if (own >= 0) { letter = own; acc = keyAcc[own]; }
@@ -148,7 +158,7 @@ export function layoutStaff(notes, barsB, opts = {}) {
       const want = Math.max(0.25, Math.max(...ns.map((n) => quantize(n.bd))));
       const v = pickValue(Math.min(want, next - o));
       const cn = ns.map((n) => {
-        const sp = spell(n.m, sf);
+        const sp = spell(n.m, sf, n.letter);
         const current = cur.has(sp.dia) ? cur.get(sp.dia) : keyAcc[sp.letter];
         const showAcc = sp.acc !== current;
         cur.set(sp.dia, sp.acc);

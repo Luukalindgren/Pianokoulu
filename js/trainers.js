@@ -1,10 +1,11 @@
-// Rytmi- ja korvakuulotreenit (välilehti "Rytmi & korva").
-// Logiikka on moduuleissa rhythm.js ja ear.js; tämä tiedosto hoitaa näkymän ja äänet.
+// Rytmi-, korvakuulo- ja tekniikkatreenit (välilehti "Rytmi & korva").
+// Logiikka on moduuleissa rhythm.js, ear.js ja technique.js; tämä tiedosto hoitaa näkymän ja äänet.
 import * as audio from './audio.js';
 import { onInput } from './input.js';
 import { name, octave } from './music.js';
 import * as store from './storage.js';
 import { PATTERNS, BEATS_PER_BAR, countLabel, beatMs, expectedTimes, hitWindow, matchTaps, summarize, describeOffset, grade } from './rhythm.js';
+import { MAJOR_NAMES, MINOR_NAMES, exerciseId, exerciseTitle, bestTempos, keyLabel } from './technique.js';
 import { EAR_LEVELS, makeQuestion, isCorrect, describe, statKey, isChordAnswer, chordStep, melodyStep } from './ear.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,9 +13,13 @@ const NS = 'http://www.w3.org/2000/svg';
 const BARS = 4;
 const COLORS = { hyvä: 'var(--ok)', lähellä: '#c98a12', heikko: 'var(--bad)' };
 
-export function createTrainers({ keyboard, onPractice }) {
+const KINDS = ['rhythm', 'ear', 'tech'];
+
+/** openExercise(id): avaa tekniikkaharjoituksen kappalenäkymään. */
+export function createTrainers({ keyboard, onPractice, openExercise }) {
   let active = false;
   let kind = store.load('trainKind', 'rhythm');
+  if (!KINDS.includes(kind)) kind = 'rhythm';
 
   // =====================================================================
   // Rytmi
@@ -440,28 +445,82 @@ export function createTrainers({ keyboard, onPractice }) {
   anyEl.addEventListener('change', () => { e.anyOct = anyEl.checked; store.save('earAnyOctave', e.anyOct); });
 
   // =====================================================================
+  // Tekniikka
+  // =====================================================================
+  const t = { type: 'scale', mode: 'maj', key: 0, hands: 'R', octaves: 1, ...store.load('techSel', {}) };
+
+  function techRender() {
+    store.save('techSel', t);
+    for (const [id, k] of [['tType', 'type'], ['tMode', 'mode'], ['tHands', 'hands'], ['tOct', 'octaves']]) {
+      document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle('active', b.dataset.v === String(t[k])));
+    }
+    $('tOct').style.display = t.type === 'cad' ? 'none' : '';
+    const best = bestTempos(store.load('songBest', {}), t);
+    const names = t.mode === 'maj' ? MAJOR_NAMES : MINOR_NAMES;
+    const box = $('tKeys');
+    box.innerHTML = '';
+    names.forEach((n, key) => {
+      const b = document.createElement('button');
+      b.className = key === t.key ? 'active' : '';
+      b.dataset.key = key;
+      b.append(n);
+      const sm = document.createElement('small');
+      sm.textContent = best[key] ? best[key].bpm : ' ';
+      b.appendChild(sm);
+      b.addEventListener('click', () => { t.key = key; techRender(); });
+      box.appendChild(b);
+    });
+    $('tStart').textContent = 'Harjoittele: ' + exerciseTitle(t);
+    // Sivupaneeli: paras tempo sävellajeittain tälle valinnalle
+    const what = { scale: 'asteikot', arp: 'murtosoinnut', cad: 'kadenssit' }[t.type];
+    $('tBestNote').textContent = `${t.mode === 'maj' ? 'Duuri' : 'Molli'}${what}, ${exerciseTitle(t).split(' · ').slice(1).join(', ')}. Tempo-tilan paras kierros (bpm, osumatarkkuus).`;
+    const ul = $('tBest');
+    ul.innerHTML = '';
+    const keys = Object.keys(best).map(Number);
+    if (!keys.length) { const li = document.createElement('li'); li.textContent = 'Ei vielä tuloksia.'; ul.appendChild(li); }
+    for (const key of keys) {
+      const li = document.createElement('li');
+      const l = document.createElement('span');
+      l.textContent = keyLabel(t.mode, key);
+      const r = document.createElement('span');
+      r.className = 't';
+      r.textContent = `${best[key].bpm} bpm · ${best[key].acc} %`;
+      li.append(l, r);
+      ul.appendChild(li);
+    }
+  }
+  for (const [id, k] of [['tType', 'type'], ['tMode', 'mode'], ['tHands', 'hands'], ['tOct', 'octaves']]) {
+    document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener('click', () => {
+      t[k] = k === 'octaves' ? +b.dataset.v : b.dataset.v;
+      techRender();
+    }));
+  }
+  $('tStart').addEventListener('click', () => openExercise(exerciseId(t)));
+
+  // =====================================================================
   // Yhteiset
   // =====================================================================
   onInput((ev) => {
     if (ev.type !== 'on') return;
     if (kind === 'rhythm') tap();
-    else onEarNote(ev.note);
+    else if (kind === 'ear') onEarNote(ev.note);
   });
 
   function setKind(k) {
+    if (!KINDS.includes(k)) k = 'rhythm';
     kind = k;
     store.save('trainKind', k);
     document.querySelectorAll('#tKind button').forEach((b) => b.classList.toggle('active', b.dataset.kind === k));
-    const rh = k === 'rhythm';
-    $('rBox').style.display = rh ? '' : 'none';
-    $('rSide').style.display = rh ? '' : 'none';
-    $('eBox').style.display = rh ? 'none' : '';
-    $('eSide').style.display = rh ? 'none' : '';
-    $('eStatsCard').style.display = rh ? 'none' : '';
+    const show = (ids, on) => ids.forEach((id) => { $(id).style.display = on ? '' : 'none'; });
+    show(['rBox', 'rSide'], k === 'rhythm');
+    show(['eBox', 'eSide', 'eStatsCard'], k === 'ear');
+    show(['tBox', 'tSide'], k === 'tech');
+    if (k === 'tech') techRender();
     if (!active) return;
-    $('kbdock').style.display = rh ? 'none' : '';
-    if (rh) { clearTimeout(e.timer); keyboard.setMarks(new Set()); }
-    else { stopRhythm(); keyboard.setRange(48, 84, 60); nextQuestion(); }
+    $('kbdock').style.display = k === 'ear' ? '' : 'none';
+    if (k !== 'rhythm') stopRhythm();
+    if (k !== 'ear') { clearTimeout(e.timer); keyboard.setMarks(new Set()); }
+    else { keyboard.setRange(48, 84, 60); nextQuestion(); }
   }
   document.querySelectorAll('#tKind button').forEach((b) => b.addEventListener('click', () => setKind(b.dataset.kind)));
 
