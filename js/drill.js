@@ -4,6 +4,7 @@
 import { G_CLEF, F_CLEF } from './clefs.js';
 import { isWhite, name, fullName, diaOf, pc, BOTTOM_DIA, fmtS } from './music.js';
 import { PRESETS, DEFAULT_CUSTOM, customLevel, levelNotes, statKey, answerNames, spelledFull, keySigSteps, keyName, ACC_LABELS, CLEF_LABELS } from './levels.js';
+import { nearestLandmark, landmarkHint, showLandmark, HINT_MODES, AUTO_HINT_MS } from './landmarks.js';
 import { accidentalSharp, accidentalFlat, accidentalNatural } from './glyphs.js';
 import { onInput } from './input.js';
 import * as store from './storage.js';
@@ -17,7 +18,7 @@ const CUSTOM = LEVELS.length - 1;
 
 const NS = 'http://www.w3.org/2000/svg';
 let INK, OK, BAD, PAPER; // päivitetään teeman väreistä joka piirrolla
-const STAFF_X0 = 6, STAFF_X1 = 194, NOTE_X = 112, GHOST_X = 156, KEYSIG_X = 40;
+const STAFF_X0 = 6, STAFF_X1 = 194, NOTE_X = 112, GHOST_X = 170, LANDMARK_X = 144, KEYSIG_X = 40;
 const CHALLENGE_MS = 60000;
 const SIGHT_LEN = 8, SIGHT_X0 = 56, SIGHT_DX = 30, SIGHT_W = SIGHT_X0 + SIGHT_LEN * SIGHT_DX;
 
@@ -32,7 +33,9 @@ export function createDrill({ keyboard, onPractice }) {
     active: false,
     mode: store.load('drillMode', 'play'),
     level: Math.min(Math.max(store.load('level', 0), 0), LEVELS.length - 1),
-    hints: store.load('hints', false),
+    hintMode: store.load('hintMode', store.load('hints', false) ? 'name' : 'off'), // off | landmark | auto | name
+    get hints() { return this.hintMode === 'name'; },
+    hintTimer: null,
     stats: store.load('stats', {}), // "G60" -> { t: [5 viimeistä aikaa], e: virheitä }
     best: store.load('drillBest', {}), // taso -> paras aikahaaste
     target: null,
@@ -99,6 +102,7 @@ export function createDrill({ keyboard, onPractice }) {
       const t = el('text', { x, y: ly, 'text-anchor': 'middle', 'font-size': 11, fill: color }, g);
       t.textContent = label;
     }
+    return g;
   }
 
   function render(flash) {
@@ -116,6 +120,15 @@ export function createDrill({ keyboard, onPractice }) {
     const t = st.target;
     if (!t) return;
     drawNote(t.clef, t.midi, noteX(t.sf), flash === 'ok' ? OK : INK, st.hints ? t.name : '', t);
+    if (landmarkOn()) {
+      const { landmark: lm, diff } = nearestLandmark(t.clef, t.step);
+      if (diff) {
+        const g = drawNote(t.clef, 0, LANDMARK_X, INK, '', { step: lm.step, acc: null });
+        g.setAttribute('opacity', 0.4);
+        const y = BOTTOM[t.clef] - (lm.step - BOTTOM_DIA[t.clef]) * 5;
+        el('text', { x: LANDMARK_X, y: y - 9, 'text-anchor': 'middle', 'font-size': 10, fill: INK }, g).textContent = lm.short;
+      }
+    }
     if (st.wrong !== null && st.mode !== 'name') {
       const gc = lv.grand ? (st.wrong >= 60 ? 'G' : 'F') : t.clef;
       const d = diaOf(st.wrong) - BOTTOM_DIA[gc];
@@ -191,7 +204,12 @@ export function createDrill({ keyboard, onPractice }) {
     for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; }
     return c[c.length - 1] || null;
   }
+  const landmarkOn = () => st.target && !st.locked && (st.mode === 'play' || st.mode === 'name' || st.mode === 'time')
+    && showLandmark(st.hintMode, performance.now() - st.shownAt, st.missed);
+  const landmarkText = () => (landmarkOn() ? landmarkHint(st.target.clef, st.target.step) : '');
+
   function next() {
+    clearTimeout(st.hintTimer);
     st.wrong = null;
     st.missed = false;
     st.locked = false;
@@ -199,8 +217,14 @@ export function createDrill({ keyboard, onPractice }) {
     if (st.mode === 'chord') { nextChord(); return; }
     if (st.mode === 'sight') { nextMelody(); return; }
     st.target = pick();
-    setFeedback(st.target ? '' : 'Näillä asetuksilla ei löydy yhtään nuottia. Muuta oman tason asetuksia.', st.target ? '' : 'bad');
+    setFeedback(st.target ? landmarkText() : 'Näillä asetuksilla ei löydy yhtään nuottia. Muuta oman tason asetuksia.', st.target ? '' : 'bad');
     render();
+    if (st.hintMode === 'auto' && st.target) {
+      const t = st.target;
+      st.hintTimer = setTimeout(() => {
+        if (st.active && st.target === t && !st.locked && !st.missed) { setFeedback(landmarkText(), ''); render(); }
+      }, AUTO_HINT_MS);
+    }
   }
 
   function nextChord() {
@@ -254,7 +278,8 @@ export function createDrill({ keyboard, onPractice }) {
     }
     st.missed = true;
     st.wrong = m ?? null;
-    setFeedback(text, 'bad');
+    const lm = landmarkText();
+    setFeedback(text + (lm ? ' ' + lm : ''), 'bad');
     render();
     updatePanel();
   }
@@ -588,8 +613,9 @@ export function createDrill({ keyboard, onPractice }) {
   $('dStart').addEventListener('click', startChallenge);
   $('dBannerBtn').addEventListener('click', () => setLevel(Math.min(st.level + 1, CUSTOM - 1)));
   const hintsEl = $('dHints');
-  hintsEl.checked = st.hints;
-  hintsEl.addEventListener('change', () => { st.hints = hintsEl.checked; store.save('hints', st.hints); render(); });
+  for (const [v, t] of Object.entries(HINT_MODES)) { const o = document.createElement('option'); o.value = v; o.textContent = t; hintsEl.appendChild(o); }
+  hintsEl.value = st.hintMode;
+  hintsEl.addEventListener('change', () => { st.hintMode = hintsEl.value; store.save('hintMode', st.hintMode); render(); if (st.target && !st.locked) setFeedback(landmarkText(), ''); });
   $('dReset').addEventListener('click', () => {
     if (!confirm('Nollataanko nuotinluvun tilastot?')) return;
     st.stats = {};
