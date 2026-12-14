@@ -2,7 +2,7 @@
 // soitto tempossa ja arviointi (sävelet + ajoitus). Logiikka on moduuleissa
 // sightread.js (harjoitus ja arviointi) ja readlevel.js (tasot).
 import { makeExercise, scoreExercise, matchNote, noteGrade, quarterSec, METERS } from './sightread.js';
-import { READ_LEVELS, levelOptions, levelLabel, clampLevel } from './readlevel.js';
+import { READ_LEVELS, levelOptions, levelLabel, clampLevel, startTest, recordResult, testDone, testRating, addToHistory, chartPoints, TEST_LEN } from './readlevel.js';
 import { layoutStaff, keyName } from './notation.js';
 import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 import { G_CLEF, F_CLEF } from './clefs.js';
@@ -39,14 +39,14 @@ export function createSightView({ keyboard, onPractice }) {
     oscs: [],
     raf: 0,
     doneAt: 0,
-    onDone: null, // kutsutaan arvioinnin jälkeen (testi käyttää)
+    test: null, // käynnissä oleva prima vista -testi (readlevel.js)
   };
 
   // ---------- Harjoitus ----------
-  function newExercise(level = S.level, over = S.over) {
+  function newExercise(level = S.level, over = S.over, pct = S.pct) {
     cancel();
     const opts = levelOptions(level, Math.random, over);
-    S.bpm = Math.max(20, Math.round((opts.bpm * S.pct) / 100));
+    S.bpm = Math.max(20, Math.round((opts.bpm * pct) / 100));
     S.ex = makeExercise(opts);
     S.events = {};
     for (const staff of S.ex.staves) {
@@ -65,7 +65,8 @@ export function createSightView({ keyboard, onPractice }) {
   }
 
   function showInfo() {
-    setFeedback(`${keyName(S.ex.sf)} · ${S.ex.meter} · tempo ${S.bpm}. Katso nuotit rauhassa ja aloita, kun olet valmis: paina Aloita tai mitä tahansa kosketinta.`, '');
+    const pre = S.test ? `Testi ${S.test.results.length + 1}/${TEST_LEN} · taso ${S.test.level} · ` : '';
+    setFeedback(`${pre}${keyName(S.ex.sf)} · ${S.ex.meter} · tempo ${S.bpm}. Katso nuotit rauhassa ja aloita, kun olet valmis: paina Aloita tai mitä tahansa kosketinta.`, '');
   }
 
   function setKeyboardRange() {
@@ -133,11 +134,11 @@ export function createSightView({ keyboard, onPractice }) {
     S.result = r;
     S.marks = r.marks;
     const log = store.load('sightLog', []);
-    log.push({ d: store.today(), lv: S.level, ok: r.hits, len: r.total, score: r.score });
+    log.push({ d: store.today(), lv: S.test ? S.test.level : S.level, ok: r.hits, len: r.total, score: r.score, test: !!S.test });
     store.save('sightLog', log.slice(-200));
     let msg = `${r.hits}/${r.total} säveltä · ajoitus keskim. ${r.meanErr} ms · ${r.score} pistettä.`;
     if (r.extra) msg += ` ${r.extra} väärää tai ylimääräistä.`;
-    if (S.onDone) msg += ' ' + S.onDone(r);
+    if (S.test) msg += ' ' + testStep(r.score);
     else msg += ' Uusi melodia: paina Uusi melodia tai mitä tahansa kosketinta.';
     setFeedback(msg, r.score >= 85 ? 'ok' : '');
     updateButtons();
@@ -156,8 +157,56 @@ export function createSightView({ keyboard, onPractice }) {
     keyboard.flash(m, r ? 'ok' : 'bad');
   }
 
-  /** Seuraava harjoitus (testi korvaa tämän). */
-  let next = () => newExercise();
+  /** Seuraava harjoitus: testissä seuraava tehtävä, muuten uusi melodia. */
+  function next() {
+    if (S.test) { if (S.phase === 'done') newExercise(S.test.level, {}, 100); return; }
+    newExercise();
+  }
+
+  // ---------- Prima vista -testi ----------
+  const history = () => store.load('readTests', []);
+
+  function beginTest() {
+    if (S.test) return;
+    S.test = startTest(history());
+    testUI();
+    newExercise(S.test.level, {}, 100);
+  }
+
+  function endTest(msg) {
+    S.test = null;
+    testUI();
+    if (msg) setFeedback(msg, '');
+  }
+
+  /** Kirjaa tehtävän tulos; palauttaa palauteviestin lopun. */
+  function testStep(score) {
+    const t = S.test;
+    const r = recordResult(t, score);
+    if (!testDone(t)) return `Tehtävä ${t.results.length}/${TEST_LEN}: lukutaso ${r.rating}, seuraavaksi taso ${t.level}. Seuraava tehtävä: paina Seuraava tai mitä tahansa kosketinta.`;
+    const prev = history();
+    const h = addToHistory(prev, t, store.today());
+    store.save('readTests', h);
+    const val = testRating(t.results);
+    const before = prev.length ? prev[prev.length - 1].rating : null;
+    S.test = null;
+    testUI();
+    return `Testi valmis! Lukutaso ${val}` + (before !== null ? ` (edellinen ${before}, ${val >= before ? '+' : ''}${val - before}).` : '.') + ' Kehityksen näet Edistyminen-välilehdeltä.';
+  }
+
+  function testUI() {
+    const on = !!S.test;
+    $('svTest').textContent = on ? 'Lopeta testi' : 'Prima vista -testi';
+    for (const id of ['svLevel', 'svKey', 'svMeter', 'svHands', 'svTempo']) $(id).disabled = on;
+    $('svNew').textContent = on ? 'Seuraava' : 'Uusi melodia';
+    const h = history();
+    const last = h[h.length - 1];
+    $('svRating').textContent = on
+      ? `Testissä ${TEST_LEN} lyhyttä tehtävää. Taso nousee tai laskee jokaisen tuloksen mukaan. Tempo on tason oma.`
+      : last ? `Lukutasosi ${last.rating} (${fmtDate(last.d)}). Tee testi säännöllisesti, esim. kerran viikossa.`
+        : 'Prima vista -testi antaa lukutasostasi luvun 100–1000 ja seuraa sen kehitystä.';
+    updateButtons();
+  }
 
   // ---------- Piirto ----------
   function fitCanvas(W, H) {
@@ -301,7 +350,8 @@ export function createSightView({ keyboard, onPractice }) {
 
   function updateButtons() {
     const running = S.phase === 'count' || S.phase === 'play';
-    $('svStart').textContent = running ? 'Keskeytä' : S.phase === 'done' ? 'Soita uudelleen' : 'Aloita';
+    $('svStart').textContent = running ? 'Keskeytä' : S.phase === 'done' ? (S.test ? 'Seuraava tehtävä' : 'Soita uudelleen') : 'Aloita';
+    $('svNew').disabled = !!S.test && S.phase !== 'done';
     $('svStart').classList.toggle('primary', !running);
   }
 
@@ -342,13 +392,23 @@ export function createSightView({ keyboard, onPractice }) {
     }
   });
   $('svClick').addEventListener('change', () => { S.click = $('svClick').checked; store.save('readClick', S.click); });
-  $('svStart').addEventListener('click', () => { if (S.phase === 'count' || S.phase === 'play') cancel(); else start(); });
+  $('svStart').addEventListener('click', () => {
+    if (S.phase === 'count' || S.phase === 'play') cancel();
+    else if (S.test && S.phase === 'done') next();
+    else start();
+  });
   $('svNew').addEventListener('click', () => next());
+  $('svTest').addEventListener('click', () => {
+    if (S.test) { endTest('Testi lopetettu. Keskeneräistä testiä ei tallennettu.'); newExercise(); } else beginTest();
+  });
+  // päivän ohjelman vaihe "Prima vista -testi" (planview.js)
+  document.addEventListener('pianokoulu:sighttest', () => { if (S.active) beginTest(); });
   onInput((ev) => { if (ev.type === 'on') onNote(ev.note); });
   onThemeChange(() => draw());
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw, 100); });
   buildSettings();
+  testUI();
 
   return {
     activate() {
@@ -358,10 +418,37 @@ export function createSightView({ keyboard, onPractice }) {
     deactivate() { S.active = false; cancel(); },
     redraw: () => draw(),
     get state() { return S; },
-    // testin käyttöön
-    newExercise,
-    setNext(fn) { next = fn || (() => newExercise()); },
-    setOnDone(fn) { S.onDone = fn; },
-    setFeedback,
   };
+}
+
+const fmtDate = (d) => d.slice(5).split('-').reverse().map(Number).join('.') + '.';
+
+/** Edistyminen-näkymän kuvaaja: lukutaso testeittäin. svg = <svg>, info = selite. */
+export function renderReadingChart(svg, info) {
+  const h = store.load('readTests', []);
+  const W = 600, H = 180;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+  if (!h.length) { info.textContent = 'Ei vielä testejä. Prima vista -testi löytyy Nuotinluku-välilehden Prima vista -tilasta.'; return; }
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  };
+  const { pts, lo, hi } = chartPoints(h, W, H, 28);
+  for (let v = lo; v <= hi; v += 100) {
+    const y = 28 + ((hi - v) * (H - 56)) / (hi - lo);
+    el('line', { x1: 28, x2: W - 8, y1: y, y2: y, class: 'gridline' });
+    el('text', { x: 2, y: y + 4, class: 'axis' }, String(v));
+  }
+  el('polyline', { points: pts.map((p) => `${p.x},${p.y}`).join(' '), class: 'readline' });
+  pts.forEach((p, i) => {
+    el('circle', { cx: p.x, cy: p.y, r: 4, class: 'readdot' }).appendChild(document.createElementNS(NS, 'title')).textContent = `${fmtDate(p.d)} ${p.v}`;
+    if (i === pts.length - 1 || pts.length <= 8) el('text', { x: p.x, y: p.y - 9, class: 'readval' }, String(p.v));
+  });
+  const last = h[h.length - 1], first = h[0];
+  info.textContent = `Viimeisin ${last.rating} (${fmtDate(last.d)}), ${h.length} testiä` + (h.length > 1 ? `, muutos alusta ${last.rating - first.rating >= 0 ? '+' : ''}${last.rating - first.rating}.` : '.');
 }

@@ -76,7 +76,8 @@ test('rytmi täyttää tahdit tarkasti ja käyttää tason arvoja', () => {
 
 test('sävelalueet ja asteikko', () => {
   assert.deepEqual(handRange('five', 'R', 0), [60, 67]);
-  assert.deepEqual(handRange('five', 'L', 1), [55, 62]);
+  assert.deepEqual(handRange('five', 'L', 1), [43, 50]);
+  assert.deepEqual(handRange('five', 'L', -2), [46, 53]);
   assert.deepEqual(handRange('octave', 'R', -2), [58, 70]);
   assert.deepEqual(scaleNotes(60, 72, 1), [60, 62, 64, 66, 67, 69, 71, 72]);
 });
@@ -172,4 +173,48 @@ test('tasot: kuvaus, rajat ja omat valinnat', () => {
   assert.equal(o.hands, 'B');
   assert.equal(o.lh, 'bass');
   assert.ok(o.bpm < READ_LEVELS[0].bpm);
+});
+
+// ---------- Prima vista -testi ----------
+import { rating, nextLevel, startTest, recordResult, testDone, testRating, addToHistory, chartPoints, TEST_LEN } from '../js/readlevel.js';
+
+test('lukutaso: 100–1000', () => {
+  assert.equal(rating(1, 0), 100);
+  assert.equal(rating(18, 100), 1000);
+  assert.equal(rating(5, 50), 325);
+  assert.equal(rating(30, 200), 1000);
+});
+
+test('testin taso mukautuu tuloksiin', () => {
+  assert.equal(nextLevel(5, 100), 7);
+  assert.equal(nextLevel(5, 90), 6);
+  assert.equal(nextLevel(5, 70), 5);
+  assert.equal(nextLevel(5, 40), 4);
+  assert.equal(nextLevel(1, 0), 1);
+  assert.equal(nextLevel(18, 100), 18);
+  const t = startTest([]);
+  assert.equal(t.level, 1);
+  const scores = [100, 100, 90, 90, 60, 40, 80, 70];
+  for (const s of scores) { assert.ok(!testDone(t)); recordResult(t, s); }
+  assert.ok(testDone(t));
+  assert.equal(t.results.length, TEST_LEN);
+  assert.deepEqual(t.results.map((r) => r.level), [1, 3, 5, 6, 7, 7, 6, 6]);
+  // kaksi ensimmäistä ovat lämmittelyä
+  const exp = Math.round(t.results.slice(2).reduce((a, r) => a + r.rating, 0) / 6);
+  assert.equal(testRating(t.results), exp);
+  const h = addToHistory([], t, '2026-12-14');
+  assert.deepEqual(h, [{ d: '2026-12-14', rating: exp, level: 6 }]);
+  // seuraava testi alkaa tasoa alempaa
+  assert.equal(startTest(h).level, 5);
+});
+
+test('kuvaajan pisteet', () => {
+  assert.deepEqual(chartPoints([], 300, 100).pts, []);
+  const { pts, lo, hi } = chartPoints([{ rating: 250 }, { rating: 420 }, { rating: 380 }], 300, 120, 20);
+  assert.equal(lo, 200);
+  assert.equal(hi, 500);
+  assert.equal(pts[0].x, 20);
+  assert.equal(pts[2].x, 280);
+  assert.ok(pts[1].y < pts[2].y && pts[2].y < pts[0].y);
+  assert.equal(chartPoints([{ rating: 990 }], 300, 120).hi, 1000);
 });

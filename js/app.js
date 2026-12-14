@@ -10,6 +10,7 @@ import { getTheme, setTheme } from './theme.js';
 import { createPlanView } from './planview.js';
 import { createPathView } from './pathview.js';
 import * as review from './review.js';
+import { renderReadingChart } from './sightview.js';
 import * as ach from './achievements.js';
 import { pathState } from './path.js';
 
@@ -345,6 +346,8 @@ function renderProgress() {
     for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
     rp.appendChild(tr);
   }
+
+  renderReadingChart($('pRead'), $('pReadInfo'));
 
   const slog = store.load('songLog', []).slice(-12).reverse();
   const sl = $('pSongs');
