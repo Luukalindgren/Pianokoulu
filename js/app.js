@@ -13,6 +13,7 @@ import * as review from './review.js';
 import { renderReadingChart } from './sightview.js';
 import * as ach from './achievements.js';
 import { pathState } from './path.js';
+import * as backup from './backup.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -291,6 +292,7 @@ $('pGoalDays').addEventListener('change', saveGoal);
 $('pGoalMin').addEventListener('change', saveGoal);
 
 function renderProgress() {
+  renderBackup();
   const log = store.load('log', {});
   renderWeek(log);
   const bars = $('pDays');
@@ -361,29 +363,91 @@ function renderProgress() {
   }
 }
 
-$('pExport').addEventListener('click', async () => {
-  const data = {};
+// ---------- Varmuuskopio ----------
+/** Ensimmäinen päivä, jolta on harjoitustietoja (muistutuksen lähtöpäivä), tai null. */
+function firstPracticeDay() {
+  const days = Object.keys(store.load('log', {}));
+  const sl = store.load('songLog', []);
+  if (sl.length && sl[0].d) days.push(sl[0].d);
+  return days.length ? days.sort()[0] : null;
+}
+
+function renderBackup() {
+  const st = backup.backupStatus({
+    last: store.load('backupLast', null),
+    snooze: store.load('backupSnooze', null),
+    since: firstPracticeDay(),
+    today: store.today(),
+  });
+  $('pBackupInfo').textContent = st.text;
+  $('pBackupBanner').classList.toggle('show', st.remind);
+}
+
+async function makeBackupBlob() {
+  store.save('backupLast', store.today());
+  const storage = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k.startsWith('pianokoulu.')) data[k] = localStorage.getItem(k);
+    if (k.startsWith(backup.PREFIX)) storage[k] = localStorage.getItem(k);
   }
-  data.files = await songs.exportFiles();
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const data = backup.buildBackup(storage, await songs.exportFiles(), new Date().toISOString());
+  return new Blob([JSON.stringify(data)], { type: 'application/json' });
+}
+
+/** Tallenna varmuuskopio: jakovalikko (esim. Tiedostot-sovellukseen), jos selain tukee, muuten lataus. */
+async function saveBackup() {
+  const prev = store.load('backupLast', null);
+  const blob = await makeBackupBlob();
+  const name = backup.backupFileName(store.today());
+  let file = null;
+  try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { /* vanha selain */ }
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Pianokoulun varmuuskopio' });
+      store.save('backupSnooze', null);
+      renderBackup();
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') { store.save('backupLast', prev); renderBackup(); return; }
+      // muu virhe: kokeillaan tavallista latausta
+    }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `pianokoulu-varmuuskopio-${store.today()}.json`;
+  a.download = name;
   a.click();
-});
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  store.save('backupSnooze', null);
+  renderBackup();
+}
+
+$('pExport').addEventListener('click', saveBackup);
+$('pBackupNow').addEventListener('click', saveBackup);
+$('pBackupLater').addEventListener('click', () => { store.save('backupSnooze', store.today()); renderBackup(); });
 $('pImport').addEventListener('change', async (e) => {
   const f = e.target.files[0];
+  e.target.value = '';
   if (!f) return;
+  let data;
+  try { data = backup.parseBackup(JSON.parse(await f.text())); }
+  catch (err) { alert(err instanceof SyntaxError ? 'Varmuuskopion lukeminen epäonnistui.' : err.message); return; }
   try {
-    const data = JSON.parse(await f.text());
-    for (const k in data) if (k.startsWith('pianokoulu.')) localStorage.setItem(k, data[k]);
-    if (data.files) await songs.importBackupFiles(data.files);
+    for (const k in data.storage) localStorage.setItem(k, data.storage[k]);
+    await songs.importBackupFiles(data.files);
     location.reload();
-  } catch (err) { alert('Varmuuskopion lukeminen epäonnistui.'); }
+  } catch (err) { alert('Varmuuskopion palautus epäonnistui: ' + (err.message || err)); }
 });
+
+/** Pyydä selaimelta pysyvä tallennus, jottei se tyhjennä tietoja tilan vähetessä. */
+async function requestPersist() {
+  const sm = navigator.storage;
+  if (!sm || !sm.persist) { $('pPersist').textContent = ''; return; }
+  let ok = false;
+  try { ok = (sm.persisted && (await sm.persisted())) || (await sm.persist()); } catch (e) { ok = false; }
+  $('pPersist').textContent = ok
+    ? 'Selain on luvannut säilyttää tiedot pysyvästi.'
+    : 'Selain ei luvannut säilyttää tietoja pysyvästi, joten varmuuskopio on tärkeä.';
+}
 
 // ---------- Yleiset ----------
 onStatus((s) => {
@@ -405,6 +469,7 @@ const pathView = createPathView({ setView, openSong });
 const plan = createPlanView({ setView, openSong, nextReview: () => (dueToday()[0] || {}).id || null });
 
 initMidi();
+requestPersist();
 updateToday();
 setInterval(() => { updateToday(); checkBadges(); }, 30000);
 setView(store.load('view', 'drill'));

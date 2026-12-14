@@ -1,0 +1,191 @@
+{
+  "module": "js/musicxml.js",
+  "description": "MusicXML-teksti → kappale-olio (sama muoto kuin MIDI-tuonnissa).",
+  "cases": [
+    {
+      "name": "tunnistaa MusicXML:n",
+      "fn": "isMusicXml",
+      "args": [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<score-partwise version=\"4.0\"><work><work-title>Testilaulu</work-title></work><part-list><score-part id=\"P1\"><part-name>Melodia</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><sound tempo=\"60\"/></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note><note><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>2</duration></note></measure><measure number=\"2\"><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note><note><rest/><duration>4</duration></note></measure></part></score-partwise>"
+      ],
+      "expect": true
+    },
+    {
+      "name": "ei MusicXML",
+      "fn": "isMusicXml",
+      "args": [
+        "<html></html>"
+      ],
+      "expect": false
+    },
+    {
+      "name": "yksiviivastoinen: tempo, 3/4, F-duuri, ylennys ja tauko",
+      "fn": "musicXmlToSong",
+      "args": [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<score-partwise version=\"4.0\"><work><work-title>Testilaulu</work-title></work><part-list><score-part id=\"P1\"><part-name>Melodia</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time></attributes><direction><sound tempo=\"60\"/></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note><note><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>2</duration></note></measure><measure number=\"2\"><note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>1</duration></note><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note><note><rest/><duration>4</duration></note></measure></part></score-partwise>",
+        "tiedosto"
+      ],
+      "expect": {
+        "title": "Testilaulu",
+        "notes": [
+          {
+            "m": 60,
+            "t": 0,
+            "d": 2,
+            "v": 80,
+            "part": 0,
+            "b": 0,
+            "bd": 2
+          },
+          {
+            "m": 70,
+            "t": 2,
+            "d": 1,
+            "v": 80,
+            "part": 0,
+            "b": 2,
+            "bd": 1
+          },
+          {
+            "m": 66,
+            "t": 3,
+            "d": 0.5,
+            "v": 80,
+            "part": 0,
+            "b": 3,
+            "bd": 0.5
+          },
+          {
+            "m": 67,
+            "t": 3.5,
+            "d": 0.5,
+            "v": 80,
+            "part": 0,
+            "b": 3.5,
+            "bd": 0.5
+          }
+        ],
+        "parts": [
+          {
+            "name": "Melodia",
+            "avg": 65.75,
+            "count": 4,
+            "hand": "S"
+          }
+        ],
+        "bars": [
+          0,
+          3,
+          6
+        ],
+        "barsB": [
+          0,
+          3,
+          6
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 1
+          }
+        ],
+        "sf": -1,
+        "bpm": 60,
+        "timeSig": "3/4",
+        "duration": 4,
+        "keySig": -1
+      }
+    },
+    {
+      "name": "piano kahdella viivastolla ja sointu",
+      "fn": "musicXmlToSong",
+      "args": [
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Piano</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number=\"1\"><sign>G</sign></clef><clef number=\"2\"><sign>F</sign></clef></attributes><note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note><note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note><note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><staff>1</staff></note><backup><duration>4</duration></backup><note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><staff>2</staff></note></measure></part></score-partwise>",
+        "piano"
+      ],
+      "expect": {
+        "title": "piano",
+        "notes": [
+          {
+            "m": 48,
+            "t": 0,
+            "d": 2,
+            "v": 80,
+            "part": 1,
+            "b": 0,
+            "bd": 4
+          },
+          {
+            "m": 64,
+            "t": 0,
+            "d": 1,
+            "v": 80,
+            "part": 0,
+            "b": 0,
+            "bd": 2
+          },
+          {
+            "m": 67,
+            "t": 0,
+            "d": 1,
+            "v": 80,
+            "part": 0,
+            "b": 0,
+            "bd": 2
+          },
+          {
+            "m": 62,
+            "t": 1,
+            "d": 1,
+            "v": 80,
+            "part": 0,
+            "b": 2,
+            "bd": 2
+          }
+        ],
+        "parts": [
+          {
+            "name": "Piano (yläviivasto)",
+            "avg": 64.333333333,
+            "count": 3,
+            "hand": "R"
+          },
+          {
+            "name": "Piano (alaviivasto)",
+            "avg": 48,
+            "count": 1,
+            "hand": "L"
+          }
+        ],
+        "bars": [
+          0,
+          2
+        ],
+        "barsB": [
+          0,
+          4
+        ],
+        "tmap": [
+          {
+            "b": 0,
+            "t": 0,
+            "spb": 0.5
+          }
+        ],
+        "sf": 0,
+        "bpm": 120,
+        "timeSig": "4/4",
+        "duration": 2
+      }
+    },
+    {
+      "name": "hylkää muun XML:n",
+      "fn": "musicXmlToSong",
+      "args": [
+        "<html></html>"
+      ],
+      "throws": "MusicXML"
+    }
+  ]
+}

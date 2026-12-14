@@ -1,0 +1,273 @@
+{
+  "module": "js/rhythm.js",
+  "description": "Rytmiharjoituksen laskusanat, odotetut iskut, osumaikkuna ja pisteytys.",
+  "cases": [
+    {
+      "name": "laskusana 0",
+      "fn": "countLabel",
+      "args": [
+        0
+      ],
+      "expect": "1"
+    },
+    {
+      "name": "laskusana 0.5",
+      "fn": "countLabel",
+      "args": [
+        0.5
+      ],
+      "expect": "ja"
+    },
+    {
+      "name": "laskusana 1",
+      "fn": "countLabel",
+      "args": [
+        1
+      ],
+      "expect": "2"
+    },
+    {
+      "name": "laskusana 1.25",
+      "fn": "countLabel",
+      "args": [
+        1.25
+      ],
+      "expect": "e"
+    },
+    {
+      "name": "laskusana 1.75",
+      "fn": "countLabel",
+      "args": [
+        1.75
+      ],
+      "expect": "a"
+    },
+    {
+      "name": "laskusana 3",
+      "fn": "countLabel",
+      "args": [
+        3
+      ],
+      "expect": "4"
+    },
+    {
+      "name": "iskun pituus 120 bpm",
+      "fn": "beatMs",
+      "args": [
+        120
+      ],
+      "expect": 500
+    },
+    {
+      "name": "odotetut iskut",
+      "fn": "expectedTimes",
+      "args": [
+        [
+          0,
+          2
+        ],
+        120,
+        2,
+        1000
+      ],
+      "expect": [
+        1000,
+        2000,
+        3000,
+        4000
+      ]
+    },
+    {
+      "name": "ikkuna kahdeksasosilla",
+      "fn": "hitWindow",
+      "args": [
+        [
+          0,
+          0.5,
+          1
+        ],
+        120
+      ],
+      "expect": 125
+    },
+    {
+      "name": "ikkuna enintään 300",
+      "fn": "hitWindow",
+      "args": [
+        [
+          0,
+          2
+        ],
+        60
+      ],
+      "expect": 300
+    },
+    {
+      "name": "napautusten yhdistäminen",
+      "fn": "matchTaps",
+      "args": [
+        [
+          0,
+          500,
+          1000,
+          1500
+        ],
+        [
+          520,
+          -10,
+          1700,
+          990,
+          1005
+        ],
+        200
+      ],
+      "expect": {
+        "hits": [
+          {
+            "index": 0,
+            "offset": -10
+          },
+          {
+            "index": 1,
+            "offset": 20
+          },
+          {
+            "index": 2,
+            "offset": -10
+          },
+          {
+            "index": 3,
+            "offset": 200
+          }
+        ],
+        "missed": [],
+        "extra": [
+          1005
+        ]
+      }
+    },
+    {
+      "name": "ohitetut iskut",
+      "fn": "matchTaps",
+      "args": [
+        [
+          0,
+          500,
+          1000
+        ],
+        [
+          10,
+          760
+        ],
+        100
+      ],
+      "expect": {
+        "hits": [
+          {
+            "index": 0,
+            "offset": 10
+          }
+        ],
+        "missed": [
+          1,
+          2
+        ],
+        "extra": [
+          760
+        ]
+      }
+    },
+    {
+      "name": "täydet pisteet",
+      "fn": "summarize",
+      "args": [
+        {
+          "hits": [
+            {
+              "index": 0,
+              "offset": 0
+            },
+            {
+              "index": 1,
+              "offset": 0
+            }
+          ],
+          "missed": [],
+          "extra": []
+        },
+        2
+      ],
+      "expect": {
+        "mean": 0,
+        "meanAbs": 0,
+        "hits": 2,
+        "missed": 0,
+        "extra": 0,
+        "score": 100
+      }
+    },
+    {
+      "name": "osittain",
+      "fn": "summarize",
+      "args": [
+        {
+          "hits": [
+            {
+              "index": 0,
+              "offset": -20
+            },
+            {
+              "index": 1,
+              "offset": 40
+            }
+          ],
+          "missed": [
+            2
+          ],
+          "extra": []
+        },
+        3
+      ],
+      "expect": {
+        "mean": 10,
+        "meanAbs": 30,
+        "hits": 2,
+        "missed": 1,
+        "extra": 0,
+        "score": 51
+      }
+    },
+    {
+      "name": "edellä",
+      "fn": "describeOffset",
+      "args": [
+        -12.4
+      ],
+      "expect": "12 ms edellä"
+    },
+    {
+      "name": "jäljessä",
+      "fn": "describeOffset",
+      "args": [
+        30
+      ],
+      "expect": "30 ms jäljessä"
+    },
+    {
+      "name": "arvosana hyvä",
+      "fn": "grade",
+      "args": [
+        -25
+      ],
+      "expect": "hyvä"
+    },
+    {
+      "name": "arvosana heikko",
+      "fn": "grade",
+      "args": [
+        150
+      ],
+      "expect": "heikko"
+    }
+  ]
+}

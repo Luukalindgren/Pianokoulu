@@ -385,6 +385,7 @@
 
   <!-- ============ EDISTYMINEN ============ -->
   <section class="view" id="view-progress">
+    <div class="banner warn" id="pBackupBanner"><span>Edellisestä varmuuskopiosta on yli kaksi viikkoa. Tallenna uusi, ettei harjoitushistoria katoa.</span><span class="bbtns"><button id="pBackupNow">Tallenna</button><button id="pBackupLater" class="ghost">Myöhemmin</button></span></div>
     <div class="card panel">
       <h2>Viikkotavoite</h2>
       <div class="wkdays" id="pWeek"></div>
@@ -420,8 +421,10 @@
     </div>
     <div class="card panel">
       <h2>Varmuuskopio</h2>
-      <p class="muted">Tiedot ovat vain tämän laitteen selaimessa. Tallenna varmuuskopio, jos haluat siirtää tilastot ja kappaleet toiselle laitteelle.</p>
-      <button id="pExport">Lataa varmuuskopio</button>
+      <p class="muted">Tiedot ovat vain tämän laitteen selaimessa, ja ne katoavat, jos selain tyhjentää tallennukset tai sovellus poistetaan. Tallenna varmuuskopio säännöllisesti esimerkiksi Tiedostot-sovellukseen.</p>
+      <p id="pBackupInfo"></p>
+      <p class="muted" id="pPersist"></p>
+      <button id="pExport">Tallenna varmuuskopio</button>
       <label class="filebtn">Palauta varmuuskopio<input type="file" id="pImport" hidden></label>
     </div>
   </section>

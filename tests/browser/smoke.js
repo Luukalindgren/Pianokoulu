@@ -526,6 +526,42 @@ try {
     assert.match(await page.$eval('#pReadInfo', (e) => e.textContent), /Viimeisin 365 .*\+55/);
   });
 
+  await step('varmuuskopio: muistutus, tallennus ja palautus', async () => {
+    await page.evaluate(() => {
+      localStorage.setItem('pianokoulu.log', JSON.stringify({ '2026-01-01': 600 }));
+      localStorage.setItem('pianokoulu.backupLast', '"2026-01-02"');
+      localStorage.setItem('pianokoulu.view', '"progress"');
+    });
+    await page.reload({ waitUntil: 'networkidle0' });
+    await sleep(100);
+    assert.ok(await page.$eval('#pBackupBanner', (e) => e.classList.contains('show')), 'muistutus puuttuu');
+    assert.match(await page.$eval('#pBackupInfo', (e) => e.textContent), /Viimeisin varmuuskopio \d+ pv sitten/);
+    await page.click('#pBackupLater');
+    assert.ok(!(await page.$eval('#pBackupBanner', (e) => e.classList.contains('show'))), 'muistutus ei kuittautunut');
+    // tallennus: otetaan ladattava tiedosto talteen (jakovalikkoa ei ole testiselaimessa)
+    await page.evaluate(() => {
+      navigator.canShare = undefined;
+      window.__saved = null;
+      HTMLAnchorElement.prototype.click = function () { window.__saved = { name: this.download, href: this.href }; };
+    });
+    await page.click('#pExport');
+    await sleep(200);
+    const saved = await page.evaluate(async () => ({ name: window.__saved.name, data: await (await fetch(window.__saved.href)).json() }));
+    assert.match(saved.name, /^pianokoulu-varmuuskopio-\d{4}-\d\d-\d\d\.json$/);
+    assert.equal(saved.data.format, 'pianokoulu-varmuuskopio');
+    assert.equal(saved.data.version, 1);
+    assert.equal(saved.data.storage['pianokoulu.log'], JSON.stringify({ '2026-01-01': 600 }));
+    assert.match(await page.$eval('#pBackupInfo', (e) => e.textContent), /tänään/);
+    // palautus vanhasta (versio 0) varmuuskopiosta
+    const input = await page.$('#pImport');
+    await input.uploadFile(join(root, 'tests/fixtures/varmuuskopio-v0.json'));
+    await page.waitForNavigation({ waitUntil: 'networkidle0' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('pianokoulu.weekGoal')), JSON.stringify({ days: 4, min: 15 }));
+    await page.click('nav.tabs button[data-view=songs]');
+    await sleep(300);
+    assert.match(await page.$eval('#view-songs', (e) => e.textContent), /Oma kappale/);
+  });
+
   assert.deepEqual(errors, [], 'selaimen virheitä');
 } catch (e) {
   failed = true;
