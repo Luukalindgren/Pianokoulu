@@ -7,7 +7,7 @@ import { PRESETS, DEFAULT_CUSTOM, customLevel, levelNotes, statKey, answerNames,
 import { nearestLandmark, landmarkHint, showLandmark, HINT_MODES, AUTO_HINT_MS } from './landmarks.js';
 import { accidentalSharp, accidentalFlat, accidentalNatural } from './glyphs.js';
 import { onInput } from './input.js';
-import { nextStreak } from './drillstate.js';
+import * as rules from './drillstate.js';
 import * as store from './storage.js';
 import { makeChordTask, isAnswer, chordProgress, INTERVAL_CHOICES, TRIAD_CHOICES } from './chords.js';
 import { createSightView } from './sightview.js';
@@ -159,28 +159,12 @@ export function createDrill({ keyboard, onPractice }) {
 
   // ---------- Tehtävät ----------
   const key = statKey;
-  function avgTime(k) {
-    const s = st.stats[k];
-    if (!s || !s.t.length) return null;
-    return s.t.reduce((a, b) => a + b, 0) / s.t.length;
-  }
+  const avgTime = (k) => rules.avgTime(st.stats, k);
   let cand = null; // välimuisti: tason nuotit kirjoitusasuineen
   function candidates() {
     return cand || (cand = levelNotes(LEVELS[st.level]));
   }
-  function pick() {
-    const c = candidates(), prev = st.target;
-    const w = c.map((n) => {
-      if (prev && prev.clef === n.clef && prev.midi === n.midi && prev.step === n.step) return 0;
-      const a = avgTime(key(n)), s = st.stats[key(n)];
-      let x = a === null ? 1.5 : 0.6 + Math.min(a, 6) * 0.6; // hitaat nuotit useammin
-      if (s && s.e) x += Math.min(s.e, 5) * 0.15;
-      return x;
-    });
-    let r = Math.random() * w.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < c.length; i++) { r -= w[i]; if (r <= 0) return c[i]; }
-    return c[c.length - 1] || null;
-  }
+  const pick = () => rules.pickNote(candidates(), st.stats, st.target, key);
   const landmarkOn = () => st.target && !st.locked && (st.mode === 'play' || st.mode === 'name' || st.mode === 'time')
     && showLandmark(st.hintMode, performance.now() - st.shownAt, st.missed);
   const landmarkText = () => (landmarkOn() ? landmarkHint(st.target.clef, st.target.step) : '');
@@ -214,7 +198,7 @@ export function createDrill({ keyboard, onPractice }) {
 
   // Putki: oikeat ensimmäisellä yrityksellä peräkkäin. Paras tallennetaan saavutuksia varten.
   function bumpStreak() {
-    st.streak = nextStreak(st.streak, !st.missed);
+    st.streak = rules.nextStreak(st.streak, !st.missed);
     if (st.streak > st.bestStreak) { st.bestStreak = st.streak; store.save('drillStreak', st.bestStreak); }
   }
   function streakText() { return st.streak >= 5 ? ` · ${st.streak} oikein putkeen` : ''; }
@@ -225,14 +209,11 @@ export function createDrill({ keyboard, onPractice }) {
   function correct(answerText) {
     const t = st.target, k = key(t);
     const secs = (performance.now() - st.shownAt) / 1000;
-    const s = st.stats[k] || (st.stats[k] = { t: [], e: 0 });
-    s.t.push(Math.round(secs * 100) / 100);
-    if (s.t.length > 5) s.t.shift();
+    rules.recordTime(st.stats, k, secs);
     store.save('stats', st.stats);
     st.ok++;
     bumpStreak();
-    st.recent.push({ first: !st.missed, t: secs });
-    if (st.recent.length > 20) st.recent.shift();
+    rules.pushRecent(st.recent, !st.missed, secs);
     st.locked = true;
     st.wrong = null;
     if (st.ch.running) st.ch.score++;
@@ -248,8 +229,7 @@ export function createDrill({ keyboard, onPractice }) {
     st.streak = 0;
     const k = key(st.target);
     if (!st.missed) {
-      const s = st.stats[k] || (st.stats[k] = { t: [], e: 0 });
-      s.e++;
+      rules.recordError(st.stats, k);
       store.save('stats', st.stats);
     }
     st.missed = true;
@@ -323,10 +303,7 @@ export function createDrill({ keyboard, onPractice }) {
     }
     if (m === t.midi) { keyboard.flash(m, 'ok'); correct(m === 60 && !t.alter ? fullName(m) : spelledFull(t)); return; }
     keyboard.flash(m, 'bad');
-    let hint;
-    if (name(m) === name(t.midi)) hint = ' Oikea nimi, väärä oktaavi.';
-    else hint = m < t.midi ? ' Etsi ylempää.' : ' Etsi alempaa.';
-    wrongAnswer('Soitit ' + fullName(m) + '.' + hint, m);
+    wrongAnswer('Soitit ' + fullName(m) + '.' + rules.wrongHint(m, t.midi, name(m) === name(t.midi)), m);
   }
 
   function onName(n) {
@@ -341,12 +318,9 @@ export function createDrill({ keyboard, onPractice }) {
   // ---------- Tason nosto ----------
   function checkPromotion() {
     const b = $('dBanner');
-    const r = st.recent;
-    if (st.level >= CUSTOM - 1 || r.length < 20) { b.classList.remove('show'); return; }
-    const first = r.filter((x) => x.first).length;
-    const times = r.map((x) => x.t).sort((a, c) => a - c);
-    if (first >= 18 && times[10] < 2.5) {
-      $('dBannerText').textContent = `Hyvin menee: ${first}/20 ensimmäisellä yrityksellä. Kokeile seuraavaa tasoa?`;
+    const p = rules.promotion(st.recent);
+    if (st.level < CUSTOM - 1 && p.ready) {
+      $('dBannerText').textContent = `Hyvin menee: ${p.first}/20 ensimmäisellä yrityksellä. Kokeile seuraavaa tasoa?`;
       b.classList.add('show');
     } else b.classList.remove('show');
   }
@@ -381,9 +355,9 @@ export function createDrill({ keyboard, onPractice }) {
     st.ch.running = false;
     st.locked = true;
     if (finished) {
-      const prev = st.best[st.level] || 0;
+      const r = rules.challengeResult(st.best, st.level, st.ch.score);
       let msg = `${st.ch.score} oikein 60 sekunnissa.`;
-      if (st.ch.score > prev) { st.best[st.level] = st.ch.score; store.save('drillBest', st.best); msg += prev ? ' Uusi ennätys!' : ''; }
+      if (r.record) { st.best = r.best; store.save('drillBest', st.best); msg += r.prev ? ' Uusi ennätys!' : ''; }
       $('dResult').textContent = msg;
       const log = store.load('challengeLog', []);
       log.push({ d: store.today(), level: st.level, score: st.ch.score });
