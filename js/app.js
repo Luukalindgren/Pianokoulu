@@ -5,6 +5,7 @@ import { createDrill, LEVELS } from './drill.js';
 import { createPractice } from './practice.js';
 import * as songs from './songs.js';
 import * as store from './storage.js';
+import { getTheme, setTheme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -253,6 +254,10 @@ const soundEl = $('soundToggle');
 soundEl.checked = store.load('sound', true);
 setSound(soundEl.checked);
 soundEl.addEventListener('change', () => { setSound(soundEl.checked); store.save('sound', soundEl.checked); });
+
+const themeEl = $('themeSel');
+themeEl.value = getTheme();
+themeEl.addEventListener('change', () => setTheme(themeEl.value));
 
 initMidi();
 updateToday();
