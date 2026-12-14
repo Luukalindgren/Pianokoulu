@@ -10,6 +10,8 @@ import { getTheme, setTheme } from './theme.js';
 import { createPlanView } from './planview.js';
 import { createPathView } from './pathview.js';
 import * as review from './review.js';
+import * as ach from './achievements.js';
+import { pathState } from './path.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,6 +50,46 @@ function updateToday() {
   const s = streak(log);
   const txt = `Tänään ${min} min` + (s > 1 ? ` · ${s} päivän putki` : '');
   if (txt !== lastToday) { $('today').textContent = txt; lastToday = txt; }
+  const w = ach.weekProgress(log, store.load('weekGoal', null), store.today());
+  const wt = `Viikko ${w.met}/${w.goal.days}`;
+  if ($('wgText').textContent !== wt) {
+    $('wgText').textContent = wt;
+    $('wgFill').style.width = Math.min(100, (w.met / w.goal.days) * 100) + '%';
+    $('weekGoal').classList.toggle('done', w.done);
+  }
+}
+$('weekGoal').addEventListener('click', () => setView('progress'));
+
+// ---------- Saavutukset ----------
+function badgeFacts() {
+  return {
+    log: store.load('log', {}),
+    songLog: store.load('songLog', []),
+    drillBest: store.load('drillBest', {}),
+    stats: store.load('stats', {}),
+    rhythmBest: store.load('rhythmBest', {}),
+    planDone: store.load('planDone', {}),
+    review: reviewState(),
+    path: pathState({ drillBest: store.load('drillBest', {}), rhythmBest: store.load('rhythmBest', {}), songBest: store.load('songBest', {}) }),
+    goal: store.load('weekGoal', null),
+  };
+}
+
+let toastTimer = null;
+function toast(text) {
+  const el = $('badgeToast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+/** Tarkista, onko uusia merkkejä avautunut, ja näytä ilmoitus. */
+function checkBadges() {
+  const { earned, fresh } = ach.evaluate(store.load('badges', {}), badgeFacts(), store.today());
+  if (!fresh.length) return;
+  store.save('badges', earned);
+  toast(fresh.length === 1 ? `🏅 Uusi merkki: ${fresh[0].title}` : `🏅 ${fresh.length} uutta merkkiä: ${fresh.map((b) => b.title).join(', ')}`);
 }
 
 // ---------- Koskettimisto ja näkymät ----------
@@ -66,7 +108,8 @@ function setView(v) {
   else drill.deactivate();
   if (v === 'songs') { if (practiceOpenId) { showPractice(); practice.resume(); } else showSongs(); }
   else practice.pause();
-  if (v === 'progress') { renderProgress(); }
+  if (v === 'progress') { checkBadges(); renderProgress(); }
+  else checkBadges();
   if (v === 'plan') plan.render();
   if (v === 'path') pathView.render();
   if (v === 'train') trainers.activate(); else trainers.deactivate();
@@ -195,8 +238,60 @@ drop.addEventListener('drop', (e) => {
 // ---------- Edistyminen ----------
 const fmtDate = (d) => d.slice(5).split('-').reverse().map(Number).join('.') + '.';
 
+function renderWeek(log) {
+  const goal = ach.normalizeGoal(store.load('weekGoal', null));
+  $('pGoalDays').value = goal.days;
+  $('pGoalMin').value = goal.min;
+  if (!$('pGoalMin').value) $('pGoalMin').add(new Option(goal.min, goal.min, true, true));
+  const w = ach.weekProgress(log, goal, store.today());
+  const box = $('pWeek');
+  box.innerHTML = '';
+  w.days.forEach((d, i) => {
+    const c = document.createElement('div');
+    c.className = 'wkday' + (d.met ? ' met' : '') + (d.d === store.today() ? ' today' : '') + (d.future ? ' future' : '');
+    const b = document.createElement('b');
+    b.textContent = d.future ? '' : d.met ? '✓' : d.min;
+    c.append(b, ['ma', 'ti', 'ke', 'to', 'pe', 'la', 'su'][i]);
+    box.appendChild(c);
+  });
+  const left = goal.days - w.met;
+  $('pWeekText').textContent = w.done
+    ? `Viikkotavoite saavutettu: ${w.met} päivää vähintään ${goal.min} min. Yhteensä ${w.total} min tällä viikolla.`
+    : `${w.met}/${goal.days} päivää tehty (vähintään ${goal.min} min). Vielä ${left} ${left === 1 ? 'päivä' : 'päivää'}. Yhteensä ${w.total} min tällä viikolla.`;
+
+  const earned = store.load('badges', {});
+  const bx = $('pBadges');
+  bx.innerHTML = '';
+  const sorted = [...ach.BADGES].sort((a, b) => (earned[b.id] ? 1 : 0) - (earned[a.id] ? 1 : 0));
+  for (const B of sorted) {
+    const el = document.createElement('div');
+    el.className = 'badge ' + (earned[B.id] ? 'earned' : 'locked');
+    const icon = document.createElement('span');
+    icon.className = 'bicon';
+    icon.textContent = earned[B.id] ? '🏅' : '🔒';
+    const t = document.createElement('b');
+    t.textContent = B.title;
+    const s = document.createElement('small');
+    s.textContent = B.desc + (earned[B.id] ? ` Saavutettu ${fmtDate(earned[B.id])}` : '');
+    el.append(icon, t, s);
+    bx.appendChild(el);
+  }
+}
+
+function saveGoal() {
+  store.save('weekGoal', ach.normalizeGoal({ days: $('pGoalDays').value, min: $('pGoalMin').value }));
+  lastToday = '';
+  $('wgText').textContent = '';
+  updateToday();
+  checkBadges();
+  renderProgress();
+}
+$('pGoalDays').addEventListener('change', saveGoal);
+$('pGoalMin').addEventListener('change', saveGoal);
+
 function renderProgress() {
   const log = store.load('log', {});
+  renderWeek(log);
   const bars = $('pDays');
   bars.innerHTML = '';
   let max = 10 * 60;
@@ -308,7 +403,7 @@ const plan = createPlanView({ setView, openSong, nextReview: () => (dueToday()[0
 
 initMidi();
 updateToday();
-setInterval(updateToday, 30000);
+setInterval(() => { updateToday(); checkBadges(); }, 30000);
 setView(store.load('view', 'drill'));
 
 // Rekisteröi service worker, jotta sivu toimii myös ilman verkkoa (vain https:llä)
