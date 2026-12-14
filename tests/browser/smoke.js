@@ -152,9 +152,10 @@ try {
     await page.click('#sView button[data-v=staff]');
     await page.click('#sBack');
     const cards = await page.$$('.songmain');
-    assert.ok(cards.length >= 6, 'kirjasto puuttuu');
-    await cards[cards.length - 1].click();
-    await sleep(200);
+    assert.ok(cards.length >= 20, 'kirjasto tai klassikot puuttuvat');
+    await cards[cards.length - 1].click(); // viimeisenä klassikko (MIDI-data moduulista)
+    await sleep(300);
+    assert.match(await page.$eval('#sTitle', (e) => e.textContent), /KV 545/);
   });
 
   await step('kappaleet: MusicXML-tuonti', async () => {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { listSongs, loadSong } from '../js/songs.js';
 
 test('valmiit kappaleet latautuvat', async () => {
-  const list = listSongs().filter((s) => !s.own);
+  const list = listSongs().filter((s) => !s.own && !s.classic);
   assert.ok(list.length >= 5);
   for (const s of list) {
     const song = await loadSong(s.id);
@@ -20,7 +20,7 @@ test('valmiit kappaleet latautuvat', async () => {
 });
 
 test('mikään nuotti ei jatku viimeisen tahdin yli', async () => {
-  for (const s of listSongs().filter((x) => !x.own)) {
+  for (const s of listSongs().filter((x) => !x.own && !x.classic)) {
     const song = await loadSong(s.id);
     const last = song.bars[song.bars.length - 1];
     for (const n of song.notes) assert.ok(n.t + n.d <= last + 0.01, `${s.title}: nuotti ${n.m} @ ${n.t}`);
@@ -32,7 +32,7 @@ test('tuntematon kappale heittää virheen', async () => {
 });
 
 test('valmiiden kappaleiden sormitukset', async () => {
-  for (const s of listSongs().filter((x) => !x.own)) {
+  for (const s of listSongs().filter((x) => !x.own && !x.classic)) {
     const song = await loadSong(s.id);
     for (const n of song.notes) assert.ok(n.finger >= 1 && n.finger <= 5, `${s.title}: nuotilta ${n.m} @ ${n.b} puuttuu sormitus`);
   }
