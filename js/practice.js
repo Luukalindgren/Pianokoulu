@@ -13,6 +13,7 @@ import { colors } from './theme.js';
 import { layoutStaff, beatToSec, keyName } from './notation.js';
 import { drawEvents, drawKeySignature, keySigWidth } from './notedraw.js';
 import * as trouble from './trouble.js';
+import * as dyn from './dynamics.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
@@ -46,6 +47,9 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     editList: [],
     editIdx: 0,
     trouble: { bars: {} },
+    dynOn: store.load('songDynamics', true),
+    dynMarks: [],
+    dynStats: dyn.newStats(),
     lastBar: -1,
     events: { G: [], F: [] },
     autoTempo: store.load('songAutoTempo', false),
@@ -94,6 +98,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       else { cur = { t: n.t, notes: [n] }; S.steps.push(cur); }
     }
     layoutNotation();
+    const forDyn = S.notes.some((n) => n.active) ? S.notes.filter((n) => n.active) : S.notes;
+    S.dynMarks = dyn.markings(forDyn.map((n) => ({ v: n.v, bar: barOf(n.t) })));
     let lo = 127, hi = 0;
     for (const n of S.notes) { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); }
     if (lo > hi) { lo = 48; hi = 72; }
@@ -138,6 +144,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     S.stepIdx = S.steps.findIndex((s) => s.t >= a - 0.001);
     if (S.stepIdx < 0) S.stepIdx = S.steps.length;
     S.stats = { hit: 0, miss: 0, wrong: 0 };
+    S.dynStats = dyn.newStats();
+    showDyn('', '');
     S.lastBar = S.song ? barOf(loopStart()) : -1;
     S.playing = keepPlaying;
     audio.allOff();
@@ -259,6 +267,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       const hits = step.notes.filter((n) => n.m === m && n.st === 0);
       if (hits.length) {
         hits.forEach((n) => { n.st = 1; });
+        checkDynamics(hits[0], ev);
         S.stats.hit += hits.length;
         keyboard.flash(m, 'ok', 300);
         if (step.notes.every((n) => n.st === 1)) S.stepIdx++;
@@ -274,7 +283,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
         const n = S.notes[i];
         if (n.active && n.st === 0 && n.m === m && Math.abs(n.t - S.time) <= w) { best = n; break; }
       }
-      if (best) { best.st = 1; S.stats.hit++; keyboard.flash(m, 'ok', 300); }
+      if (best) { best.st = 1; S.stats.hit++; checkDynamics(best, ev); keyboard.flash(m, 'ok', 300); }
       else { S.stats.wrong++; markError(S.time); keyboard.flash(m, 'bad'); }
     }
     updateInfo();
@@ -310,6 +319,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
         ? `Valmis! ${hit} nuottia oikein, ${wrong} väärää painallusta. Tarkkuus ${acc} %.`
         : `Valmis! Osuit ${hit} nuottiin, ohitit ${miss}, vääriä ${wrong}. Tarkkuus ${acc} %.`;
       if (isBest && prev) text += ' Uusi ennätys!';
+      const ds = dyn.summary(S.dynStats);
+      if (ds) text += ' ' + ds;
       if (acc >= 95 && S.tempo < 1) text += ' Kokeile seuraavaksi nopeampaa tempoa.';
       else if (acc < 70) text += ' Hidasta tempoa tai harjoittele lyhyempi pätkä silmukalla.';
       sum.textContent = text;
@@ -383,6 +394,21 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     else if (e.key === 'ArrowLeft') { selectEdit(S.editIdx - 1); e.preventDefault(); }
     else if (e.key === 'Escape') startEditing(false);
   });
+
+  // ---------- Dynamiikka ----------
+  /** Vertaa pianolta tulleen nuotin voimakkuutta kappaleen voimakkuuteen (vain jos kappaleessa on dynamiikkaa). */
+  function checkDynamics(n, ev) {
+    if (!S.dynOn || !S.dynMarks.length || ev.source !== 'midi') return;
+    const c = dyn.record(S.dynStats, n.v, ev.vel);
+    const word = c > 0 ? 'liian kovaa' : c < 0 ? 'liian hiljaa' : 'sopiva';
+    showDyn(`Voimakkuus ${dyn.velToDyn(ev.vel)}, tavoite ${dyn.velToDyn(n.v)}: ${word}`, c === 0 ? 'ok' : 'bad');
+  }
+
+  function showDyn(text, cls) {
+    const el = $('sDyn');
+    el.textContent = text;
+    el.className = 'dyn ' + (cls || '');
+  }
 
   // ---------- Vaikeimmat kohdat ----------
   function barOf(t) {
@@ -511,6 +537,16 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
         c.fillRect(xa, Y(50), xb - xa, Y(212) - Y(50));
       });
       c.globalAlpha = 1;
+    }
+
+    // dynamiikkamerkinnät viivastojen väliin
+    if (S.dynOn && S.dynMarks.length) {
+      c.fillStyle = COL.ink;
+      c.font = `italic 700 ${13 * k}px Georgia, 'Times New Roman', serif`;
+      for (const d of S.dynMarks) {
+        const x = xOf(S.song.bars[d.bar] ?? 0) + 4 * k;
+        if (x > clefW - 10 && x < W) c.fillText(d.mark, x, Y(136));
+      }
     }
 
     // silmukan rajat
@@ -726,6 +762,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   toggle('sMetro', 'songMetro', 'metro');
   toggle('sRhythm', 'songRhythm', 'rhythm');
   toggle('sFingers', 'songFingers', 'fingers');
+  toggle('sDynamics', 'songDynamics', 'dynOn', () => showDyn('', ''));
   $('sEditFingers').addEventListener('click', () => startEditing(!S.editing));
   $('sFingerBar').querySelectorAll('button[data-f]').forEach((b) => b.addEventListener('click', () => setFinger(+b.dataset.f)));
   $('sFingerPrev').addEventListener('click', () => selectEdit(S.editIdx - 1));
