@@ -1,9 +1,10 @@
-// Teema: 'auto' (järjestelmän mukaan), 'light' tai 'dark'.
+// Teema: 'pehmo' (oletus), tai klassinen 'auto' (järjestelmän mukaan), 'light' tai 'dark'.
 // Asettaa <html data-theme="..."> ja antaa piirtokoodille värit CSS-muuttujista.
 import * as store from './storage.js';
 
+export const DEFAULT_THEME = 'pehmo';
 const listeners = new Set();
-let choice = store.load('theme', 'auto');
+let choice = store.load('theme', DEFAULT_THEME);
 let cache = null;
 const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 

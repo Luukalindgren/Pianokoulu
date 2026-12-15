@@ -10,7 +10,7 @@ import puppeteer from 'puppeteer-core';
 import { track, midiFile, tempo, on, off } from '../helpers.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
 
 const server = http.createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -48,6 +48,17 @@ try {
   await page.reload({ waitUntil: 'networkidle0' });
 
   const step = async (name, fn) => { await fn(); console.log('ok -', name); };
+
+  await step('Pehmo-teema oletuksena, fontit latautuvat ja klassinen teema valittavissa', async () => {
+    assert.equal(await page.$eval('html', (e) => e.dataset.theme), 'pehmo');
+    await page.evaluate(() => document.fonts.ready);
+    const fonts = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
+    assert.ok(fonts.includes('Baloo 2') && fonts.includes('Nunito'), 'fontit eivät latautuneet: ' + fonts);
+    await page.select('#themeSel', 'light');
+    assert.equal(await page.$eval('html', (e) => e.dataset.theme), 'light');
+    await page.select('#themeSel', 'pehmo');
+    assert.equal(await page.$eval('html', (e) => e.dataset.theme), 'pehmo');
+  });
 
   await step('nuotinluku: soitto antaa palautteen', async () => {
     await page.keyboard.press('a');
@@ -303,7 +314,7 @@ try {
     await page.click('#eSkip');
     await sleep(50);
     assert.match(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /^[A-H]/);
-    await page.click('#eLevels button:nth-child(4)');
+    await page.$eval('#eLevels button:nth-child(4)', (b) => b.click()); // voi jäädä koskettimiston alle
     await sleep(50);
     assert.match(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /→ \?/);
     const marked = await page.$$eval('#kb .key.mark', (e) => e.map((k) => +k.dataset.m));
@@ -313,7 +324,7 @@ try {
     const fb = await page.$eval('#eFeedback', (e) => e.textContent.trim());
     assert.ok(fb.length > 1, 'palaute puuttuu');
     // Sointujen laatu: napit ja soittaminen
-    await page.click('#eLevels button:nth-child(8)');
+    await page.$eval('#eLevels button:nth-child(8)', (b) => b.click()); // voi jäädä koskettimiston alle
     await sleep(50);
     assert.match(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /^[A-H][a-z]* \+ \?$/);
     assert.equal(await page.$$eval('#eChoices button', (e) => e.length), 5);
@@ -321,7 +332,7 @@ try {
     await sleep(50);
     assert.ok((await page.$eval('#eFeedback', (e) => e.textContent.trim())).length > 1, 'sointupalaute puuttuu');
     // Melodiasanelu
-    await page.click('#eLevels button:nth-child(9)');
+    await page.$eval('#eLevels button:nth-child(9)', (b) => b.click()); // voi jäädä koskettimiston alle
     await sleep(50);
     assert.equal(await page.$eval('#eChoices', (e) => getComputedStyle(e).display), 'none');
     const mel = await page.$eval('#ePrompt', (e) => e.firstChild.textContent);
@@ -329,7 +340,7 @@ try {
     await page.click('#eSkip');
     await sleep(50);
     assert.doesNotMatch(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), /\?/);
-    await page.click('#eLevels button:nth-child(1)');
+    await page.$eval('#eLevels button:nth-child(1)', (b) => b.click()); // voi jäädä koskettimiston alle
   });
 
   await step('tekniikkatreeni: asteikko kappalenäkymään', async () => {

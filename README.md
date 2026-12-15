@@ -90,7 +90,8 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/notation.js` | Sävellaji, nuottien kirjoitusasu ja rytmin asettelu |
 | `js/notedraw.js` | Nuottikuvan piirto |
 | `js/glyphs.js` | Nuottimerkit (Bravura) |
-| `js/theme.js` | Vaalea ja tumma teema |
+| `js/theme.js` | Teemat: Pehmo (oletus) sekä klassinen vaalea ja tumma |
+| `fonts/` | Pehmo-teeman fontit Baloo 2 ja Nunito (SIL OFL, lisenssit samassa kansiossa) |
 | `js/db.js` | IndexedDB-tallennus MIDI-tiedostoille |
 | `js/backup.js` | Varmuuskopion muoto, versiot ja muistutus |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |

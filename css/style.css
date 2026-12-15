@@ -357,3 +357,219 @@ nav.tabs button { white-space: nowrap; flex: none; }
 .cchart .cbar.cur { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
 .cchart .cbar.ok { border-color: var(--ok); color: var(--ok); }
 .cchart .cbar.bad { border-color: var(--bad); color: var(--bad); }
+
+/* Välilehtien ikonit ja lyhyet nimet näkyvät vain Pehmo-teemassa */
+nav.tabs .ti, nav.tabs .ts { display: none; }
+
+/* =====================================================================
+   Pehmo-teema (Leikki A × Pehmo): pastellivärit, ei ääriviivoja,
+   muodot erottuvat saman sävyn tummemmilla pohjavarjoilla.
+   Fontit Baloo 2 ja Nunito (SIL OFL), isännöity kansiossa fonts/.
+   ===================================================================== */
+@font-face { font-family: "Baloo 2"; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url(../fonts/baloo2.woff2) format("woff2"); }
+@font-face { font-family: "Nunito"; font-style: normal; font-weight: 200 1000; font-display: swap;
+  src: url(../fonts/nunito.woff2) format("woff2"); }
+
+:root[data-theme="pehmo"] {
+  --paper: #ffffff;
+  --ink: #3d2f4f;
+  --muted: #7a6a86;
+  --line: #f3e3dc;
+  --bg: #fdeee6;
+  --ok: #3aa874;
+  --early: #4f9fe6;
+  --late: #e8933f;
+  --short: #86b545;
+  --bad: #e2586a;
+  --accent: #3d8fd9;
+  --accent-soft: #e6f3ff;
+  --btn: #ffffff;
+  --well: #f8e1d8;
+  --well2: #fbeae3;
+  --grey: #d8c6ce;
+  --bar: #f1d9ce;
+  --veil: rgba(255,255,255,.9);
+  --ok-soft: #ddf6ea;
+  --ok-ink: #22704a;
+  --bad-soft: #ffe4e2;
+  --fall-bg: #3d2f4f;
+  --hand-r: #5aa9e6;
+  --hand-l: #ef9a4c;
+  /* Pehmon omat */
+  --coral: #ff9b85; --coral-d: #e57c66;
+  --mint: #7fdcc0; --mint-d: #4fbf9f;
+  --sky: #8ccdff; --sky-d: #5aa9e6;
+  --sun: #ffd66e; --sun-d: #e8b63f;
+  --grape: #b7a8ff; --grape-d: #8d7be6;
+  --pink: #ffb3d9; --pink-d: #e486b6;
+  --soft-sh: #f1cfc2;
+  --card-sh: 0 6px 0 #f1cfc2, 0 14px 22px rgba(120,70,60,.12);
+  --fun: "Baloo 2", "Arial Rounded MT Bold", -apple-system, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="pehmo"] body,
+:root[data-theme="pehmo"] html { font-family: Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 600; }
+:root[data-theme="pehmo"] body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+:root[data-theme="pehmo"] b, :root[data-theme="pehmo"] strong, :root[data-theme="pehmo"] th { font-weight: 800; }
+
+/* Painikkeet: pehmeä pohjavarjo, painettaessa nappi painuu alas */
+:root[data-theme="pehmo"] button { border: 0; border-radius: 14px; background: var(--btn); font-weight: 700;
+  box-shadow: 0 3px 0 var(--soft-sh); transition: transform .06s, box-shadow .06s; }
+:root[data-theme="pehmo"] button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--soft-sh); }
+:root[data-theme="pehmo"] button.primary { background: var(--sun); color: var(--ink); font-family: var(--fun); font-weight: 800;
+  border-radius: 999px; padding: 8px 20px; box-shadow: 0 4px 0 var(--sun-d); }
+:root[data-theme="pehmo"] button.primary:active { box-shadow: 0 1px 0 var(--sun-d); }
+:root[data-theme="pehmo"] button.ghost, :root[data-theme="pehmo"] .linkbtn, :root[data-theme="pehmo"] .weekgoal,
+:root[data-theme="pehmo"] .songmain { box-shadow: none; background: none; }
+:root[data-theme="pehmo"] button.active { color: var(--ink); background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }
+:root[data-theme="pehmo"] select, :root[data-theme="pehmo"] input[type=text], :root[data-theme="pehmo"] input[type=number],
+:root[data-theme="pehmo"] .loopbox input, :root[data-theme="pehmo"] .plstep input {
+  border: 0; border-radius: 10px; background: var(--well2); color: var(--ink); padding: 6px 8px; font-weight: 700; }
+:root[data-theme="pehmo"] input[type=range], :root[data-theme="pehmo"] input[type=checkbox] { accent-color: var(--sky-d); }
+:root[data-theme="pehmo"] .switch input:checked + span { background: var(--mint-d); }
+:root[data-theme="pehmo"] h2 { font-weight: 800; color: var(--muted); }
+
+/* Kortit */
+:root[data-theme="pehmo"] .card, :root[data-theme="pehmo"] .songcard, :root[data-theme="pehmo"] .badge,
+:root[data-theme="pehmo"] .planbar { border: 0; border-radius: 24px; box-shadow: var(--card-sh); }
+:root[data-theme="pehmo"] .songcard, :root[data-theme="pehmo"] .badge { border-radius: 18px; box-shadow: 0 4px 0 var(--soft-sh); }
+:root[data-theme="pehmo"] .badge.earned { background: #fff6d8; box-shadow: 0 4px 0 var(--sun-d); }
+:root[data-theme="pehmo"] .panel { padding: 14px 16px; }
+:root[data-theme="pehmo"] .tbl th, :root[data-theme="pehmo"] .tbl td, :root[data-theme="pehmo"] .slow li,
+:root[data-theme="pehmo"] .ltasks li { border-color: var(--line); }
+
+/* Otsikot pyöreällä Baloolla */
+:root[data-theme="pehmo"] .brand h1, :root[data-theme="pehmo"] .titlebox b, :root[data-theme="pehmo"] .eprompt,
+:root[data-theme="pehmo"] .lesson h3, :root[data-theme="pehmo"] .panexttxt b, :root[data-theme="pehmo"] .stat b,
+:root[data-theme="pehmo"] .pbclock, :root[data-theme="pehmo"] .timer, :root[data-theme="pehmo"] .songmain b,
+:root[data-theme="pehmo"] .challenge .result, :root[data-theme="pehmo"] .feedback,
+:root[data-theme="pehmo"] .namebtns button, :root[data-theme="pehmo"] .cchart .cbar, :root[data-theme="pehmo"] .lesson .lnum,
+:root[data-theme="pehmo"] .plnum { font-family: var(--fun); font-weight: 800; }
+:root[data-theme="pehmo"] .feedback { font-size: 18px; }
+
+/* Yläpalkki: logo ja MIDI-pilleri */
+:root[data-theme="pehmo"] header.top { padding-top: 14px; }
+:root[data-theme="pehmo"] .brand h1 { font-size: 27px; letter-spacing: -.01em; line-height: 1; }
+:root[data-theme="pehmo"] .brand h1 span { color: var(--coral); }
+:root[data-theme="pehmo"] .today { font-weight: 700; }
+:root[data-theme="pehmo"] .weekgoal { font-weight: 700; }
+:root[data-theme="pehmo"] .weekgoal .wgbar { height: 8px; border-radius: 4px; background: #fff; box-shadow: inset 0 1px 0 var(--soft-sh); }
+:root[data-theme="pehmo"] .weekgoal .wgbar i { background: var(--mint-d); border-radius: 4px; }
+:root[data-theme="pehmo"] .midi { background: #fff; border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 12px; color: var(--ink);
+  box-shadow: 0 3px 0 var(--soft-sh); width: auto; }
+:root[data-theme="pehmo"] .midi:has(.dot.on) { background: var(--mint); box-shadow: 0 3px 0 var(--mint-d); }
+:root[data-theme="pehmo"] .dot { background: var(--grey); }
+:root[data-theme="pehmo"] .dot.on { background: var(--ink); }
+
+/* Välilehdet: kelluva telakka, täytetyt ikonit, jokaisella välilehdellä oma värinsä */
+:root[data-theme="pehmo"] nav.tabs { background: #fff; border-radius: 22px; padding: 6px; gap: 4px; box-shadow: var(--card-sh); }
+:root[data-theme="pehmo"] nav.tabs button { display: inline-flex; align-items: center; gap: 6px; background: none; box-shadow: none;
+  border-radius: 16px; padding: 4px 12px 4px 6px; color: var(--muted); font-weight: 800; }
+:root[data-theme="pehmo"] nav.tabs button:active { transform: none; }
+:root[data-theme="pehmo"] nav.tabs .ti { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 32px;
+  border-radius: 12px; color: var(--muted); }
+:root[data-theme="pehmo"] nav.tabs .ti svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.3;
+  stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="pehmo"] nav.tabs .ti .f { fill: #f5ecf0; }
+:root[data-theme="pehmo"] nav.tabs button.active { color: var(--ink); background: none; box-shadow: none; }
+:root[data-theme="pehmo"] nav.tabs button.active .ti { background: var(--tc); box-shadow: 0 4px 0 var(--tcd); color: var(--ink); }
+:root[data-theme="pehmo"] nav.tabs button.active .ti .f { fill: #fff; }
+:root[data-theme="pehmo"] nav.tabs [data-view=path] { --tc: var(--mint); --tcd: var(--mint-d); }
+:root[data-theme="pehmo"] nav.tabs [data-view=drill] { --tc: var(--sun); --tcd: var(--sun-d); }
+:root[data-theme="pehmo"] nav.tabs [data-view=songs] { --tc: var(--coral); --tcd: var(--coral-d); }
+:root[data-theme="pehmo"] nav.tabs [data-view=train] { --tc: var(--sky); --tcd: var(--sky-d); }
+:root[data-theme="pehmo"] nav.tabs [data-view=plan] { --tc: var(--grape); --tcd: var(--grape-d); }
+:root[data-theme="pehmo"] nav.tabs [data-view=progress] { --tc: var(--pink); --tcd: var(--pink-d); }
+/* Puhelimella telakka kelluu ruudun alareunassa, ja nimet ovat lyhyitä */
+@media (max-width: 760px) {
+  :root[data-theme="pehmo"] nav.tabs { position: fixed; z-index: 30; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; max-width: none; overflow: visible; border-radius: 26px; padding: 7px 4px 5px; gap: 0; }
+  :root[data-theme="pehmo"] nav.tabs button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 0; font-size: 11px; }
+  :root[data-theme="pehmo"] nav.tabs .ti { width: 44px; height: 34px; border-radius: 14px; }
+  :root[data-theme="pehmo"] nav.tabs .tl { display: none; }
+  :root[data-theme="pehmo"] nav.tabs .ts { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-theme="pehmo"] .kbwrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  :root[data-theme="pehmo"] .brand { flex: 1; flex-wrap: wrap; gap: 4px 10px; }
+  :root[data-theme="pehmo"] .midi { margin-left: auto; width: auto; }
+  :root[data-theme="pehmo"] header.top { flex-wrap: nowrap; align-items: flex-start; }
+}
+@media (min-width: 761px) { :root[data-theme="pehmo"] body { padding-bottom: env(safe-area-inset-bottom); } }
+
+/* Tilavalitsimet: erilliset pillerit, valittu taivaansininen */
+:root[data-theme="pehmo"] .seg { background: none; padding: 2px 0 4px; gap: 8px; border-radius: 0; }
+:root[data-theme="pehmo"] .seg button { background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 800;
+  box-shadow: 0 3px 0 var(--soft-sh); color: var(--ink); }
+:root[data-theme="pehmo"] .seg button.active { background: var(--sky); box-shadow: 0 4px 0 var(--sky-d); color: var(--ink); }
+:root[data-theme="pehmo"] .card > .seg.modes { margin: 14px 14px 0; }
+:root[data-theme="pehmo"] .lvl { border-radius: 16px; }
+:root[data-theme="pehmo"] .lvl.active, :root[data-theme="pehmo"] .techkeys button.active { background: var(--accent-soft); box-shadow: 0 3px 0 var(--sky-d); color: var(--ink); }
+
+/* Nimipainikkeet sävelittäin pastelliväreissä */
+:root[data-theme="pehmo"] .namebtns { gap: 6px; padding: 2px 12px 14px; }
+:root[data-theme="pehmo"] .namebtns button { --nc: #fff; --ncd: var(--soft-sh); background: var(--nc); box-shadow: 0 5px 0 var(--ncd); border-radius: 16px; color: var(--ink); }
+:root[data-theme="pehmo"] .namebtns button:active { box-shadow: 0 2px 0 var(--ncd); transform: translateY(3px); }
+:root[data-theme="pehmo"] .namebtns button[data-l=C] { --nc: #ff9b9b; --ncd: #e07272; }
+:root[data-theme="pehmo"] .namebtns button[data-l=D] { --nc: #ffbe7a; --ncd: #e89a4e; }
+:root[data-theme="pehmo"] .namebtns button[data-l=E] { --nc: #ffe27a; --ncd: #e3bf3f; }
+:root[data-theme="pehmo"] .namebtns button[data-l=F] { --nc: #8fe0a6; --ncd: #5dbf7d; }
+:root[data-theme="pehmo"] .namebtns button[data-l=G] { --nc: #8ccdff; --ncd: #5aa9e6; }
+:root[data-theme="pehmo"] .namebtns button[data-l=A] { --nc: #b7a8ff; --ncd: #8d7be6; }
+:root[data-theme="pehmo"] .namebtns button[data-l=H],
+:root[data-theme="pehmo"] .namebtns button[data-l=B] { --nc: #ffb3d9; --ncd: #e486b6; }
+
+/* Koskettimisto: pyöreät koskettimet ja sävelten väritäplät */
+:root[data-theme="pehmo"] .kbwrap { border-radius: 22px; box-shadow: var(--card-sh); }
+:root[data-theme="pehmo"] .key { border-color: #ead9d0; }
+:root[data-theme="pehmo"] .key.w { border-radius: 0 0 9px 9px; padding-bottom: 20px; font-weight: 800; }
+:root[data-theme="pehmo"] .key.b { background: #4a3b5e; border-color: #3d2f4f; border-radius: 0 0 7px 7px; }
+:root[data-theme="pehmo"] .key.w::after { content: ""; position: absolute; bottom: 8px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px;
+  border-radius: 50%; background: var(--kc, transparent); }
+:root[data-theme="pehmo"] .key[data-pc="0"] { --kc: #ff9b9b; }
+:root[data-theme="pehmo"] .key[data-pc="2"] { --kc: #ffbe7a; }
+:root[data-theme="pehmo"] .key[data-pc="4"] { --kc: #ffe27a; }
+:root[data-theme="pehmo"] .key[data-pc="5"] { --kc: #8fe0a6; }
+:root[data-theme="pehmo"] .key[data-pc="7"] { --kc: #8ccdff; }
+:root[data-theme="pehmo"] .key[data-pc="9"] { --kc: #b7a8ff; }
+:root[data-theme="pehmo"] .key[data-pc="11"] { --kc: #ffb3d9; }
+:root[data-theme="pehmo"] .key.w.mark { background: #e3f1ff; } :root[data-theme="pehmo"] .key.b.mark { background: var(--sky-d); }
+:root[data-theme="pehmo"] .key.w.down { background: #efe6f7; } :root[data-theme="pehmo"] .key.b.down { background: #6d5a85; }
+:root[data-theme="pehmo"] .key.w.ok { background: #c9f0d8; } :root[data-theme="pehmo"] .key.b.ok { background: var(--ok); }
+:root[data-theme="pehmo"] .key.w.bad { background: #ffd0cc; } :root[data-theme="pehmo"] .key.b.bad { background: var(--bad); }
+
+/* Pienet palat */
+:root[data-theme="pehmo"] .progress, :root[data-theme="pehmo"] .pabar { height: 10px; border-radius: 999px; background: var(--well2); }
+:root[data-theme="pehmo"] .progress div, :root[data-theme="pehmo"] .pafill { background: var(--mint-d); border-radius: 999px; }
+:root[data-theme="pehmo"] .panext { background: var(--coral); border-radius: 20px; box-shadow: 0 5px 0 var(--coral-d); color: var(--ink); }
+:root[data-theme="pehmo"] .panext .muted { color: var(--ink); opacity: .8; }
+:root[data-theme="pehmo"] .lesson.current { box-shadow: 0 0 0 3px var(--sun), var(--card-sh); }
+:root[data-theme="pehmo"] .lesson .lnum { background: var(--well); }
+:root[data-theme="pehmo"] .lesson.complete .lnum { background: var(--mint); color: var(--ink); }
+:root[data-theme="pehmo"] .ltasks .ltcheck { color: var(--mint-d); }
+:root[data-theme="pehmo"] .plstep { background: var(--well2); border-radius: 14px; }
+:root[data-theme="pehmo"] .plnum, :root[data-theme="pehmo"] .duebadge { background: var(--grape); color: var(--ink); }
+:root[data-theme="pehmo"] .daybar { background: var(--sky); border-radius: 6px 6px 2px 2px; }
+:root[data-theme="pehmo"] .wkday b { background: var(--well2); border-radius: 12px; }
+:root[data-theme="pehmo"] .wkday.met b { background: var(--mint); color: var(--ink); }
+:root[data-theme="pehmo"] .wkday.today b { box-shadow: inset 0 0 0 2px var(--mint-d); }
+:root[data-theme="pehmo"] .toast { background: var(--coral); color: var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--coral-d), 0 12px 24px rgba(120,70,60,.18); }
+:root[data-theme="pehmo"] .banner { border-radius: 16px; }
+:root[data-theme="pehmo"] .banner button { background: var(--mint); color: var(--ink); box-shadow: 0 3px 0 var(--mint-d); }
+:root[data-theme="pehmo"] .banner.warn button { background: var(--coral); box-shadow: 0 3px 0 var(--coral-d); }
+:root[data-theme="pehmo"] .banner.warn button.ghost { background: #fff; box-shadow: 0 3px 0 var(--soft-sh); border: 0; }
+:root[data-theme="pehmo"] .tappad { border-radius: 22px; border: 3px dashed var(--sky-d); background: #eef7ff; color: var(--ink); box-shadow: none; }
+:root[data-theme="pehmo"] .eprompt { color: var(--ink); }
+:root[data-theme="pehmo"] .timer { color: var(--coral-d); }
+:root[data-theme="pehmo"] .cchart .cbar { border: 0; background: var(--well2); border-radius: 14px; }
+:root[data-theme="pehmo"] .cchart .cbar.cur { background: var(--accent-soft); box-shadow: 0 3px 0 var(--sky-d); }
+:root[data-theme="pehmo"] .fingerbar, :root[data-theme="pehmo"] .summary, :root[data-theme="pehmo"] .error { border-radius: 16px; }
+:root[data-theme="pehmo"] .challenge { border-radius: 24px; }
+:root[data-theme="pehmo"] #view-songs.drag { border-radius: 24px; }
+.toast:not(.show) { transform: translate(-50%, calc(-100% - 30px)); }
+:root[data-theme="pehmo"] a { color: var(--accent); }
+:root[data-theme="pehmo"] input[type=range] { -webkit-appearance: none; appearance: none; height: 22px; background: none; }
+:root[data-theme="pehmo"] input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 999px; background: var(--well); }
+:root[data-theme="pehmo"] input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -6px;
+  border-radius: 50%; background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }
+:root[data-theme="pehmo"] input[type=range]::-moz-range-track { height: 10px; border-radius: 999px; background: var(--well); }
+:root[data-theme="pehmo"] input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }

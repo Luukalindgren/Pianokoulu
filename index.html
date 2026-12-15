@@ -4,27 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#f3efe8">
+<meta name="theme-color" content="#fdeee6">
 <title>Pianokoulu</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
-<script>/* teema ennen ensimmäistä piirtoa, ettei sivu välähdä */try{var t=JSON.parse(localStorage.getItem('pianokoulu.theme')||'"auto"');if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>/* teema ennen ensimmäistä piirtoa, ettei sivu välähdä */try{var t=JSON.parse(localStorage.getItem('pianokoulu.theme')||'"pehmo"');if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <h1>Pianokoulu</h1>
+    <h1>Piano<span>koulu</span></h1>
     <span class="today" id="today"></span>
     <button class="weekgoal" id="weekGoal" title="Viikkotavoite"><span class="wgbar"><i id="wgFill"></i></span><span id="wgText"></span></button>
   </div>
   <nav class="tabs">
-    <button data-view="path">Polku</button>
-    <button data-view="drill">Nuotinluku</button>
-    <button data-view="songs">Kappaleet</button>
-    <button data-view="train">Rytmi &amp; korva</button>
-    <button data-view="plan">Ohjelma</button>
-    <button data-view="progress">Edistyminen</button>
+    <button data-view="path" aria-label="Polku"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4"/><path class="f" d="M6 4.5c4-2 6 2 12 0v8c-6 2-8-2-12 0z"/></svg></span><span class="tl">Polku</span><span class="ts" aria-hidden="true">Polku</span></button>
+    <button data-view="drill" aria-label="Nuotinluku"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9.5 17.5V5.5l10-2.5v11.5"/><circle class="f" cx="6.8" cy="17.6" r="3.2"/><circle class="f" cx="16.8" cy="15" r="3.2"/></svg></span><span class="tl">Nuotinluku</span><span class="ts" aria-hidden="true">Nuotit</span></button>
+    <button data-view="songs" aria-label="Kappaleet"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="f" x="3.5" y="4" width="17" height="16" rx="4"/><path d="M8 9.5h8M8 14.5h5"/></svg></span><span class="tl">Kappaleet</span><span class="ts" aria-hidden="true">Kappaleet</span></button>
+    <button data-view="train" aria-label="Rytmi &amp; korva"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="f" d="M7 21h10L14 4h-4z"/><path d="M12 16l5.5-9"/></svg></span><span class="tl">Rytmi &amp; korva</span><span class="ts" aria-hidden="true">Rytmi</span></button>
+    <button data-view="plan" aria-label="Ohjelma"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="f" x="3.5" y="5" width="17" height="15" rx="4"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/></svg></span><span class="tl">Ohjelma</span><span class="ts" aria-hidden="true">Ohjelma</span></button>
+    <button data-view="progress" aria-label="Edistyminen"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="f" x="3.5" y="12" width="5" height="8.5" rx="2"/><rect class="f" x="9.5" y="7.5" width="5" height="13" rx="2"/><rect class="f" x="15.5" y="3.5" width="5" height="17" rx="2"/></svg></span><span class="tl">Edistyminen</span><span class="ts" aria-hidden="true">Edistys</span></button>
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
 </header>
@@ -127,7 +127,7 @@
         <label class="row">Vihje
           <select id="dHints"></select></label>
         <label class="row">Teema
-          <select id="themeSel"><option value="auto">Järjestelmän mukaan</option><option value="light">Vaalea</option><option value="dark">Tumma</option></select></label>
+          <select id="themeSel"><option value="pehmo">Pehmo</option><option value="light">Klassinen vaalea</option><option value="dark">Klassinen tumma</option><option value="auto">Klassinen, järjestelmän mukaan</option></select></label>
         <label class="row">Ääni ruudun koskettimille
           <span class="switch"><input type="checkbox" id="soundToggle" checked><span></span></span></label>
         <div class="note">Tietokoneella näppäimet A S D F G H J K soittavat valkoiset koskettimet ja W E T Y U mustat. Z ja X vaihtavat oktaavia (nyt <b id="octNow">4</b>).
