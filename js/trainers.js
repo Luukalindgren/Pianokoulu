@@ -678,6 +678,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
     show(['eBox', 'eSide', 'eStatsCard'], k === 'ear');
     show(['tBox', 'tSide'], k === 'tech');
     show(['cBox', 'cSide'], k === 'chords');
+    show(['tGoRow'], k !== 'tech'); // tekniikkaharjoitus avautuu kappalenäkymään
     if (k === 'tech') techRender();
     if (k === 'chords') chordsRender();
     if (!active) return;

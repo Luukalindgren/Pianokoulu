@@ -48,6 +48,9 @@ try {
   await page.reload({ waitUntil: 'networkidle0' });
 
   const step = async (name, fn) => { await fn(); console.log('ok -', name); };
+  // Asetusnapit ja välilehdet ovat piilossa harjoitusnäkymässä, joten niitä painetaan ohjelmallisesti.
+  const tap = (sel) => page.$eval(sel, (e) => e.click());
+  const inFocus = () => page.$eval('body', (b) => b.classList.contains('focus'));
 
   await step('Pehmo-teema oletuksena, fontit latautuvat, tumma tila ja klassinen ilme valittavissa', async () => {
     const attrs = () => page.$eval('html', (e) => e.dataset.theme + '/' + e.dataset.mode);
@@ -65,6 +68,20 @@ try {
     assert.equal(await attrs(), 'light/light');
     await page.select('#themeSel', 'pehmo');
     assert.equal(await attrs(), 'pehmo/light');
+  });
+
+  await step('nuotinluku: harjoitusnäkymä piilottaa välilehdet ja asetukset', async () => {
+    assert.equal(await inFocus(), false);
+    assert.equal(await page.$eval('#dStaff', (e) => e.getBoundingClientRect().height), 0, 'nuottikuva näkyy jo valikossa');
+    await page.click('#dGo');
+    assert.equal(await inFocus(), true);
+    assert.equal(await page.$eval('nav.tabs', (e) => getComputedStyle(e).display), 'none');
+    assert.match(await page.$eval('#focusTitle', (e) => e.textContent), /^Soita · /);
+    const kb = await page.$eval('#kbdock', (e) => getComputedStyle(e).position);
+    assert.equal(kb, 'relative', 'koskettimisto ei saa leijua harjoitusnäkymässä');
+    await page.click('#focusExit');
+    assert.equal(await inFocus(), false);
+    await page.click('#dGo');
   });
 
   await step('nuotinluku: soitto antaa palautteen', async () => {
@@ -88,17 +105,17 @@ try {
   });
 
   await step('nuotinluku: kaikki tavat ja tasot', async () => {
-    for (const m of ['name', 'time', 'play']) { await page.click(`#dModes button[data-mode=${m}]`); await sleep(50); }
+    for (const m of ['name', 'time', 'play']) { await tap(`#dModes button[data-mode=${m}]`); await sleep(50); }
     const n = await page.$$eval('#dLevels button', (e) => e.length);
     assert.equal(n, 13);
-    for (let i = n; i >= 1; i--) { await page.click(`#dLevels button:nth-child(${i})`); await sleep(50); }
+    for (let i = n; i >= 1; i--) { await tap(`#dLevels button:nth-child(${i})`); await sleep(50); }
   });
 
   await step('nuotinluku: oma taso etumerkeillä ja sävellajilla', async () => {
     await page.$eval('#dLevels button:last-child', (b) => b.click());
     await sleep(50);
     assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display !== 'none'), 'oman tason asetukset puuttuvat');
-    await page.click('#dModes button[data-mode=name]');
+    await tap('#dModes button[data-mode=name]');
     await page.select('#dcAcc', 'both');
     await page.select('#dcKey', '2');
     await sleep(50);
@@ -109,8 +126,8 @@ try {
     assert.ok((await page.$eval('#dFeedback', (e) => e.textContent.trim())).length > 1, 'palaute puuttuu');
     await page.select('#dcKey', '0');
     await page.select('#dcAcc', 'none');
-    await page.click('#dLevels button:nth-child(1)');
-    await page.click('#dModes button[data-mode=play]');
+    await tap('#dLevels button:nth-child(1)');
+    await tap('#dModes button[data-mode=play]');
     await sleep(50);
     assert.ok(await page.$eval('#dCustom', (e) => getComputedStyle(e).display === 'none'));
   });
@@ -127,10 +144,10 @@ try {
   });
 
   await step('nuotinluku: soinnut', async () => {
-    await page.click('#dModes button[data-mode=chord]');
+    await tap('#dModes button[data-mode=chord]');
     await sleep(50);
     for (const k of ['int', 'tri']) {
-      await page.click(`#dChordKind button[data-k=${k}]`);
+      await tap(`#dChordKind button[data-k=${k}]`);
       await sleep(50);
       const heads = await page.$eval('#dStaff', (e) => e.querySelectorAll('ellipse').length);
       assert.ok(heads >= (k === 'int' ? 4 : 6), 'sointu puuttuu viivastolta');
@@ -143,7 +160,7 @@ try {
   });
 
   await step('nuotinluku: prima vista', async () => {
-    await page.click('#dModes button[data-mode=sight]');
+    await tap('#dModes button[data-mode=sight]');
     await sleep(100);
     assert.ok(await page.$eval('#svStaff', (e) => e.height > 50), 'nuottikuva puuttuu');
     assert.equal(await page.$$eval('#svLevel option', (e) => e.length), 18);
@@ -182,7 +199,7 @@ try {
     assert.equal(await page.$eval('#svTest', (e) => e.textContent), 'Lopeta testi');
     await page.click('#svTest');
     assert.ok(await page.$eval('#svLevel', (e) => !e.disabled));
-    await page.click('#dModes button[data-mode=play]');
+    await tap('#dModes button[data-mode=play]');
     assert.ok(await page.$eval('.drillonly', (e) => getComputedStyle(e).display !== 'none'), 'paneelit eivät palanneet');
   });
 
@@ -191,7 +208,7 @@ try {
     const file = join(dir, 'testikappale.mid');
     const buf = midiFile(1, 480, [track([tempo(0, 120)]), track([on(0, 0, 60), off(480, 0, 60), on(480, 0, 62), off(960, 0, 62)])]);
     await writeFile(file, new Uint8Array(buf));
-    await page.click('nav.tabs button[data-view=songs]');
+    await tap('nav.tabs button[data-view=songs]');
     const input = await page.$('#sFile');
     await input.uploadFile(file);
     await sleep(400);
@@ -207,12 +224,13 @@ try {
 
   await step('kappaleet: tuotu kappale säilyy uudelleenlatauksen yli', async () => {
     await page.reload({ waitUntil: 'networkidle0' });
-    await page.click('nav.tabs button[data-view=songs]');
+    await tap('nav.tabs button[data-view=songs]');
     if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
     await sleep(300);
     const titles = await page.$$eval('.songmain b', (e) => e.map((x) => x.textContent));
     assert.ok(titles.includes('testikappale'), 'tuotu kappale puuttuu');
     await page.click('.songmain');
+    assert.ok(await inFocus(), 'kappaleen harjoittelu avautuu harjoitusnäkymään');
     await sleep(300);
     assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'testikappale');
   });
@@ -284,7 +302,7 @@ try {
   });
 
   await step('kappaleet: vaikeimmat kohdat', async () => {
-    await page.click('nav.tabs button[data-view=songs]');
+    await tap('nav.tabs button[data-view=songs]');
     if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
     await page.$$eval('.songmain', (els) => els.find((e) => e.querySelector('b').textContent === 'testikappale').click());
     await sleep(300);
@@ -295,11 +313,12 @@ try {
   });
 
   await step('rytmitreeni: kuuntelu ja taputus', async () => {
-    await page.click('nav.tabs button[data-view=train]');
-    await page.click('#tKind button[data-kind=rhythm]');
+    await tap('nav.tabs button[data-view=train]');
+    await tap('#tKind button[data-kind=rhythm]');
+    await page.click('#tGo');
     assert.equal(await page.$eval('#kbdock', (e) => e.style.display), 'none');
     assert.ok(await page.$$eval('#rPatterns button', (e) => e.length) >= 6);
-    await page.click('#rPatterns button:nth-child(2)');
+    await tap('#rPatterns button:nth-child(2)');
     assert.ok(await page.$eval('#rStaff', (e) => e.querySelectorAll('circle').length) === 2, 'kuvio puuttuu');
     await page.click('#rListen');
     await sleep(300);
@@ -314,7 +333,7 @@ try {
   });
 
   await step('korvakuulotreeni: nuotti ja intervalli', async () => {
-    await page.click('#tKind button[data-kind=ear]');
+    await tap('#tKind button[data-kind=ear]');
     await sleep(100);
     assert.notEqual(await page.$eval('#kbdock', (e) => e.style.display), 'none');
     assert.equal(await page.$eval('#ePrompt', (e) => e.firstChild.textContent), '?');
@@ -351,8 +370,8 @@ try {
   });
 
   await step('tekniikkatreeni: asteikko kappalenäkymään', async () => {
-    await page.click('nav.tabs button[data-view=train]');
-    await page.click('#tKind button[data-kind=tech]');
+    await tap('nav.tabs button[data-view=train]');
+    await tap('#tKind button[data-kind=tech]');
     assert.equal(await page.$eval('#kbdock', (e) => e.style.display), 'none');
     assert.equal(await page.$$eval('#tKeys button', (e) => e.length), 12);
     await page.click('#tType button[data-v=scale]');
@@ -379,8 +398,9 @@ try {
   });
 
   await step('sointumerkit: kierto, arviointi ja säestyskuvio', async () => {
-    await page.click('nav.tabs button[data-view=train]');
-    await page.click('#tKind button[data-kind=chords]');
+    await tap('nav.tabs button[data-view=train]');
+    await tap('#tKind button[data-kind=chords]');
+    await page.click('#tGo');
     assert.notEqual(await page.$eval('#kbdock', (e) => e.style.display), 'none');
     assert.equal(await page.$$eval('#cChart .cbar', (e) => e.map((x) => x.firstChild.textContent).join(' ')), 'C G Am F');
     await page.select('#cKey', '7');
@@ -395,19 +415,19 @@ try {
     for (let i = 0; i < 40 && !(await page.$eval('#cSummary', (e) => e.textContent)); i++) await sleep(100);
     assert.match(await page.$eval('#cSummary', (e) => e.textContent), /1\/2 tahtia oikein/);
     assert.equal(await page.$$eval('#cChart .cbar.ok', (e) => e.length), 1);
-    await page.click('#cPattern button[data-v=alberti]');
-    await page.click('#cHands button[data-v=L]');
-    await page.click('#cOpen');
+    await tap('#cPattern button[data-v=alberti]');
+    await tap('#cHands button[data-v=L]');
+    await tap('#cOpen');
     await sleep(400);
     assert.match(await page.$eval('#sTitle', (e) => e.textContent), /^C – F · Alberti-basso · vasen käsi/);
     assert.ok(await page.$eval('#sChordSyms', (e) => e.checked)); // sointumerkit oletuksena näkyvissä
     await page.click('#sBack');
-    await page.click('nav.tabs button[data-view=train]');
+    await tap('nav.tabs button[data-view=train]');
     await page.select('#cProg', 'pop');
   });
 
   await step('tumma teema', async () => {
-    await page.click('nav.tabs button[data-view=drill]');
+    await tap('nav.tabs button[data-view=drill]');
     await page.$eval('#themeMode button[data-v=dark]', (b) => b.click());
     await sleep(100);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.mode), 'dark');
@@ -418,7 +438,7 @@ try {
   });
 
   await step('päivän ohjelma', async () => {
-    await page.click('nav.tabs button[data-view=plan]');
+    await tap('nav.tabs button[data-view=plan]');
     await sleep(100);
     assert.equal(await page.$$eval('#plSteps .plstep', (e) => e.length), 3);
     await page.click('#plAdd');
@@ -467,10 +487,10 @@ try {
     await sleep(200);
     assert.match(await page.$eval('#sDue', (e) => e.textContent), /Tuiki/);
     assert.equal(await page.$$eval('.duebadge', (e) => e.length), 1);
-    await page.click('nav.tabs button[data-view=progress]');
+    await tap('nav.tabs button[data-view=progress]');
     await sleep(100);
     assert.match(await page.$eval('#pRep', (e) => e.textContent), /Tuiki.*myöhässä/);
-    await page.click('nav.tabs button[data-view=plan]');
+    await tap('nav.tabs button[data-view=plan]');
     await page.click('#plStart');
     await sleep(400);
     assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'Tuiki tuiki tähtönen');
@@ -479,7 +499,7 @@ try {
   });
 
   await step('oppimispolku: oppitunnit, suositus ja tehtävän avaus', async () => {
-    await page.click('nav.tabs button[data-view=path]');
+    await tap('nav.tabs button[data-view=path]');
     await sleep(100);
     const n = await page.$$eval('#paLessons .lesson', (e) => e.length);
     assert.ok(n >= 5, 'oppitunnit puuttuvat');
@@ -490,17 +510,17 @@ try {
     assert.ok(await page.$eval('#view-drill', (e) => e.classList.contains('show')));
     assert.equal(await page.$eval('#dModes button.active', (e) => e.dataset.mode), 'time');
     // Rytmitehtävä vie rytmitreeniin oikeaan kuvioon
-    await page.click('nav.tabs button[data-view=path]');
+    await tap('nav.tabs button[data-view=path]');
     await page.click('#paLessons .lesson:first-child .ltasks li:nth-child(2) button');
     await sleep(150);
     assert.ok(await page.$eval('#view-train', (e) => e.classList.contains('show')));
     assert.equal(await page.$eval('#rPatterns button.active', (e) => e.textContent.startsWith('Neljäsosat')), true);
     // Kappaletehtävä avaa kappaleen; ohitus avaa seuraavan oppitunnin
-    await page.click('nav.tabs button[data-view=path]');
+    await tap('nav.tabs button[data-view=path]');
     await page.click('#paLessons .lesson:first-child .ltasks li:nth-child(3) button');
     await sleep(400);
     assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'Viiden sormen harjoitus');
-    await page.click('nav.tabs button[data-view=path]');
+    await tap('nav.tabs button[data-view=path]');
     await page.click('#paLessons .lesson:first-child .linkbtn');
     await sleep(100);
     assert.equal(await page.$$eval('#paLessons .lesson.locked', (e) => e.length), n - 2);
@@ -533,13 +553,13 @@ try {
   });
 
   await step('edistyminen', async () => {
-    await page.click('nav.tabs button[data-view=progress]');
+    await tap('nav.tabs button[data-view=progress]');
     await sleep(100);
     assert.equal(await page.$$eval('#pDays .daycol', (e) => e.length), 14);
     assert.match(await page.$eval('#pReadInfo', (e) => e.textContent), /Ei vielä testejä/);
     await page.evaluate(() => localStorage.setItem('pianokoulu.readTests', JSON.stringify([{ d: '2026-12-01', rating: 310, level: 5 }, { d: '2026-12-08', rating: 365, level: 6 }])));
-    await page.click('nav.tabs button[data-view=drill]');
-    await page.click('nav.tabs button[data-view=progress]');
+    await tap('nav.tabs button[data-view=drill]');
+    await tap('nav.tabs button[data-view=progress]');
     await sleep(100);
     assert.equal(await page.$$eval('#pRead circle', (e) => e.length), 2);
     assert.match(await page.$eval('#pReadInfo', (e) => e.textContent), /Viimeisin 365 .*\+55/);
@@ -576,7 +596,7 @@ try {
     await input.uploadFile(join(root, 'tests/fixtures/varmuuskopio-v0.json'));
     await page.waitForNavigation({ waitUntil: 'networkidle0' });
     assert.equal(await page.evaluate(() => localStorage.getItem('pianokoulu.weekGoal')), JSON.stringify({ days: 4, min: 15 }));
-    await page.click('nav.tabs button[data-view=songs]');
+    await tap('nav.tabs button[data-view=songs]');
     await sleep(300);
     assert.match(await page.$eval('#view-songs', (e) => e.textContent), /Oma kappale/);
   });

@@ -30,6 +30,11 @@
   <button class="modebtn" id="modeBtn" aria-label="Vaihda vaalea tai tumma tila"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></button>
 </header>
 
+<div class="focusbar" id="focusBar">
+  <button id="focusExit" aria-label="Lopeta harjoitus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Lopeta</span></button>
+  <b id="focusTitle"></b>
+</div>
+
 <div class="toast" id="badgeToast" role="status"></div>
 
 <div class="planbar" id="planBar">
@@ -49,19 +54,20 @@
   <section class="view grid2" id="view-drill">
     <div class="col">
       <div class="card">
-        <div class="seg modes" id="dModes">
+        <div class="seg modes setup" id="dModes">
           <button data-mode="play">Soita</button>
           <button data-mode="name">Nimeä</button>
           <button data-mode="time">Aikahaaste</button>
           <button data-mode="chord">Soinnut</button>
           <button data-mode="sight">Prima vista</button>
         </div>
-        <div class="seg sub" id="dChordKind">
+        <div class="seg sub setup" id="dChordKind">
           <button data-k="int">Intervallit</button>
           <button data-k="tri">Kolmisoinnut</button>
         </div>
         <div class="help" id="dHelp"></div>
-        <div class="staffwrap">
+        <div class="rbtns setup gorow"><button class="primary big" id="dGo">Aloita harjoitus</button></div>
+        <div class="staffwrap play">
           <div class="levelname" id="dLevelName"></div>
           <div class="timer" id="dTimer"></div>
           <svg id="dStaff" viewBox="0 20 200 130" role="img" aria-label="Nuotti viivastolla"></svg>
@@ -71,10 +77,10 @@
             <div id="dBest" class="muted"></div>
           </div>
         </div>
-        <div class="feedback" id="dFeedback">&nbsp;</div>
-        <div class="namebtns" id="dNames"></div>
-        <div class="namebtns words" id="dChordNames"></div>
-        <div class="sightview" id="svBox">
+        <div class="feedback play" id="dFeedback">&nbsp;</div>
+        <div class="namebtns play" id="dNames"></div>
+        <div class="namebtns words play" id="dChordNames"></div>
+        <div class="sightview play" id="svBox">
           <div class="svset">
             <select id="svLevel" aria-label="Taso"></select>
             <select id="svMeter" aria-label="Tahtilaji"><option value="">Tahtilaji: tason mukaan</option><option>4/4</option><option>3/4</option><option>6/8</option></select>
@@ -92,7 +98,7 @@
           </div>
           <p class="muted svrating" id="svRating"></p>
         </div>
-        <div class="banner" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
+        <div class="banner play" id="dBanner"><span id="dBannerText"></span><button id="dBannerBtn">Seuraava taso</button></div>
       </div>
     </div>
 
@@ -251,7 +257,7 @@
   <section class="view grid2" id="view-train">
     <div class="col">
       <div class="card">
-        <div class="seg modes" id="tKind">
+        <div class="seg modes setup" id="tKind">
           <button data-kind="rhythm">Rytmi</button>
           <button data-kind="ear">Korvakuulo</button>
           <button data-kind="tech">Tekniikka</button>
@@ -261,21 +267,21 @@
         <div id="rBox">
           <div class="help">Kuuntele kuvio, paina Aloita ja taputa rytmi metronomin tahdissa: mikä tahansa piano­kosketin, välilyönti tai alla oleva taputusalue. Ensin tulee yksi tahti esilaskua.</div>
           <svg id="rStaff" class="rstaff" viewBox="0 0 400 96" role="img" aria-label="Rytmikuvio"></svg>
-          <div class="feedback" id="rFeedback">&nbsp;</div>
-          <div class="rbtns">
+          <div class="feedback play" id="rFeedback">&nbsp;</div>
+          <div class="rbtns play">
             <button id="rListen">Kuuntele</button>
             <button class="primary" id="rStart">Aloita</button>
           </div>
-          <button class="tappad" id="rPad">Taputa</button>
-          <div class="summary rsum" id="rSummary"></div>
+          <button class="tappad play" id="rPad">Taputa</button>
+          <div class="summary rsum play" id="rSummary"></div>
         </div>
 
         <div id="eBox">
           <div class="help" id="eHelp"></div>
-          <div class="eprompt" id="ePrompt"></div>
-          <div class="feedback" id="eFeedback">&nbsp;</div>
-          <div class="namebtns words" id="eChoices"></div>
-          <div class="rbtns">
+          <div class="eprompt play" id="ePrompt"></div>
+          <div class="feedback play" id="eFeedback">&nbsp;</div>
+          <div class="namebtns words play" id="eChoices"></div>
+          <div class="rbtns play">
             <button id="eReplay">Soita uudelleen</button>
             <button id="eSkip">Näytä vastaus</button>
           </div>
@@ -295,20 +301,22 @@
 
         <div id="cBox">
           <div class="help">Soita jokaisen tahdin sointu metronomin tahdissa: sointuna tai murrettuna, millä kädellä ja missä oktaavissa tahansa. Arvio tulee tahdeittain. Ensin yksi tahti esilaskua.</div>
-          <div class="techopts">
+          <div class="techopts setup">
             <select id="cProg" aria-label="Sointukierto"></select>
             <select id="cKey" aria-label="Sävellaji"></select>
           </div>
-          <div class="techopts" id="cCustomRow"><input type="text" id="cCustom" placeholder="Oma kierto, esim. C G Am F" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <div class="techopts setup" id="cCustomRow"><input type="text" id="cCustom" placeholder="Oma kierto, esim. C G Am F" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
           <div class="cchart" id="cChart"></div>
-          <div class="feedback" id="cFeedback">&nbsp;</div>
-          <div class="rbtns"><button class="primary" id="cStart">Aloita</button></div>
-          <div class="techopts">
+          <div class="feedback play" id="cFeedback">&nbsp;</div>
+          <div class="rbtns play"><button class="primary" id="cStart">Aloita</button></div>
+          <div class="techopts setup">
             <div class="seg" id="cPattern"><button data-v="block">Sointu</button><button data-v="half">Puolinuotit</button><button data-v="broken">Murtosointu</button><button data-v="alberti">Alberti</button></div>
             <div class="seg" id="cHands"><button data-v="L">Vasen</button><button data-v="R">Oikea</button><button data-v="RL">Molemmat</button></div>
           </div>
-          <div class="rbtns"><button id="cOpen">Harjoittele säestyskuviota</button></div>
+          <div class="rbtns setup"><button id="cOpen">Harjoittele säestyskuviota</button></div>
         </div>
+
+        <div class="rbtns setup gorow" id="tGoRow"><button class="primary big" id="tGo">Aloita harjoitus</button></div>
       </div>
     </div>
 
