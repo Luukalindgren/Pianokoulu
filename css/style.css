@@ -416,7 +416,7 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 }
 :root[data-theme="pehmo"] body,
 :root[data-theme="pehmo"] html { font-family: Nunito, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 600; }
-:root[data-theme="pehmo"] body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+:root[data-theme="pehmo"] body { padding-bottom: calc(96px + max(env(safe-area-inset-bottom), var(--bottom-fallback, 0px))); }
 :root[data-theme="pehmo"] b, :root[data-theme="pehmo"] strong, :root[data-theme="pehmo"] th { font-weight: 800; }
 
 /* Painikkeet: pehmeä pohjavarjo, painettaessa nappi painuu alas */
@@ -490,12 +490,12 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 /* Puhelimella telakka kelluu ruudun alareunassa, ja nimet ovat lyhyitä */
 @media (max-width: 760px) {
   :root[data-theme="pehmo"] nav.tabs { position: fixed; z-index: 30; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
-    bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; max-width: none; overflow: visible; border-radius: 26px; padding: 7px 4px 5px; gap: 0; }
+    bottom: calc(10px + max(env(safe-area-inset-bottom), var(--bottom-fallback, 0px))); margin: 0; max-width: none; overflow: visible; border-radius: 26px; padding: 7px 4px 5px; gap: 0; }
   :root[data-theme="pehmo"] nav.tabs button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 0; font-size: 11px; }
   :root[data-theme="pehmo"] nav.tabs .ti { width: 44px; height: 34px; border-radius: 14px; }
   :root[data-theme="pehmo"] nav.tabs .tl { display: none; }
   :root[data-theme="pehmo"] nav.tabs .ts { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  :root[data-theme="pehmo"] .kbwrap { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  :root[data-theme="pehmo"] .kbwrap { bottom: calc(86px + max(env(safe-area-inset-bottom), var(--bottom-fallback, 0px))); }
   :root[data-theme="pehmo"] .brand { flex: 1; flex-wrap: wrap; gap: 4px 10px; }
   :root[data-theme="pehmo"] .midi { margin-left: auto; width: auto; }
   :root[data-theme="pehmo"] header.top { flex-wrap: nowrap; align-items: flex-start; }
@@ -639,3 +639,41 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 :root[data-theme="pehmo"][data-mode="dark"] .modebtn { color: var(--sun); }
 @media (max-width: 560px) { :root:not([data-theme="pehmo"]) .midi { width: auto; flex: 1 1 calc(100% - 60px); } }
 @media (max-width: 760px) { :root[data-theme="pehmo"] .modebtn { margin-left: 0; } }
+
+/* ---------- Sivuttaisliike pois ----------
+   iOS antaa raahata koko sivua sivuttain, jos jokin osa (myös piilotettu) on leveämpi kuin ruutu. */
+html, body { overflow-x: hidden; overscroll-behavior-x: none; }
+body { touch-action: pan-y pinch-zoom; }
+.kbwrap { overscroll-behavior-x: contain; }
+
+/* ---------- Yläreunan turva-alue ----------
+   MIDIWebin koko näytön tilassa env(safe-area-inset-top) on 0, vaikka kamera peittää yläreunaa.
+   js/safearea.js asettaa silloin --top-fallback ja --bottom-fallback. */
+body { padding-top: max(env(safe-area-inset-top), var(--top-fallback, 0px)); }
+
+/* ---------- Harjoitusnäkymä ----------
+   body.focus: harjoitus täyttää ruudun. Yläpalkki, välilehdet ja sivupaneelit piiloon,
+   koskettimisto on oma rivinsä ruudun alareunassa eikä leiju sisällön päällä. */
+.focusbar { display: none; }
+body:not(.focus) .play { display: none !important; }
+body.focus .setup, body.focus header.top, body.focus nav.tabs, body.focus .side { display: none !important; }
+body.focus {
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
+  padding-bottom: max(env(safe-area-inset-bottom), var(--bottom-fallback, 0px));
+}
+body.focus main { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: 8px; }
+body.focus .grid2 { grid-template-columns: 1fr; }
+body.focus .kbwrap { position: relative; bottom: auto; flex: none; width: calc(100% - 24px); max-width: 1076px; margin: 0 auto 10px; box-shadow: 0 -1px 0 var(--line); }
+body.focus .focusbar { display: flex; align-items: center; gap: 12px; flex: none; width: 100%; max-width: 1100px; margin: 0 auto; padding: 10px 12px 0; }
+body.focus-songs .focusbar { display: none; }
+.focusbar button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; font-size: 15px; }
+.focusbar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.focusbar b { font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gorow { padding: 6px 12px 16px; }
+body.focus #dStaff { max-height: 38vh; }
+body.focus .planbar { flex: none; width: calc(100% - 24px); }
+@media (max-width: 760px) { body.focus .planbar { margin: 8px 12px 0; } }
+:root[data-theme="pehmo"] body.focus { padding-bottom: max(env(safe-area-inset-bottom), var(--bottom-fallback, 0px)); }
+:root[data-theme="pehmo"] body.focus .kbwrap { box-shadow: var(--card-sh); margin-bottom: 14px; }
+:root[data-theme="pehmo"] .focusbar b { font-family: var(--fun); font-weight: 800; font-size: 20px; }
+:root[data-theme="pehmo"] .gorow button.primary { font-size: 19px; padding: 12px 30px; }

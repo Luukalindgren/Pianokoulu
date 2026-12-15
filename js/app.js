@@ -7,6 +7,7 @@ import { createTrainers } from './trainers.js';
 import * as songs from './songs.js';
 import * as store from './storage.js';
 import { getStyle, setStyle, getMode, setMode, onThemeChange } from './theme.js';
+import { safeAreaFallback } from './safearea.js';
 import { createPlanView } from './planview.js';
 import { createPathView } from './pathview.js';
 import * as review from './review.js';
@@ -102,12 +103,33 @@ const practice = createPractice({ keyboard, onPractice, showLibrary: () => showS
 const trainers = createTrainers({ keyboard, onPractice, openExercise: (id) => { setView('songs'); openSong(id); } });
 
 let view = 'drill';
-function setView(v) {
+// Harjoitusnäkymä: harjoitus täyttää ruudun, eikä yläpalkkia, välilehtiä tai sivupaneeleita näy.
+// Nuotinluvussa ja Rytmi & korva -välilehdellä siihen siirrytään Aloita harjoitus -napista,
+// ja kappaleen harjoittelu on aina harjoitusnäkymässä.
+let focus = false;
+const inFocus = () => (focus && (view === 'drill' || view === 'train')) || (view === 'songs' && !!practiceOpenId);
+function focusTitle() {
+  const act = (sel) => { const b = document.querySelector(sel + ' button.active'); return b ? b.textContent.trim() : ''; };
+  if (view === 'drill') return [act('#dModes'), $('dLevelName').textContent].filter(Boolean).join(' · ');
+  if (view === 'train') return act('#tKind');
+  return '';
+}
+function applyFocus() {
+  const on = inFocus();
+  document.body.classList.toggle('focus', on);
+  document.body.classList.toggle('focus-songs', on && view === 'songs');
+  $('focusTitle').textContent = on ? focusTitle() : '';
+}
+new MutationObserver(applyFocus).observe($('dLevelName'), { childList: true, characterData: true, subtree: true });
+
+/** Vaihda välilehteä. focus: true avaa suoraan harjoitusnäkymän (polku, päivän ohjelma). */
+function setView(v, opts = {}) {
   view = v;
+  focus = !!opts.focus;
   store.save('view', v);
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
   document.querySelectorAll('.view').forEach((s) => s.classList.toggle('show', s.id === 'view-' + v));
-  if (v === 'drill') { practice.pause(); drill.activate(); }
+  if (v === 'drill') { practice.pause(); if (focus) drill.activate(); else drill.deactivate(); }
   else drill.deactivate();
   if (v === 'songs') { if (practiceOpenId) { showPractice(); practice.resume(); } else showSongs(); }
   else practice.pause();
@@ -115,9 +137,18 @@ function setView(v) {
   else checkBadges();
   if (v === 'plan') plan.render();
   if (v === 'path') pathView.render();
-  if (v === 'train') trainers.activate(); else trainers.deactivate();
-  $('kbdock').style.display = v === 'drill' || (v === 'songs' && practiceOpenId) || (v === 'train' && trainers.wantsKeyboard()) ? '' : 'none';
+  if (v === 'train' && focus) trainers.activate(); else trainers.deactivate();
+  $('kbdock').style.display = (v === 'drill' && focus) || (v === 'songs' && practiceOpenId) || (v === 'train' && focus && trainers.wantsKeyboard()) ? '' : 'none';
+  applyFocus();
+  window.scrollTo(0, 0);
 }
+$('dGo').addEventListener('click', () => setView('drill', { focus: true }));
+$('tGo').addEventListener('click', () => setView('train', { focus: true }));
+$('focusExit').addEventListener('click', () => {
+  if (view === 'songs' && practiceOpenId) $('sBack').click();
+  else setView(view);
+});
+document.querySelectorAll('#dModes button, #tKind button').forEach((b) => b.addEventListener('click', applyFocus));
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 
 // ---------- Kertaus ----------
@@ -138,12 +169,15 @@ function showSongs() {
   $('sLibrary').style.display = '';
   $('sPractice').style.display = 'none';
   $('kbdock').style.display = 'none';
+  applyFocus();
   renderLibrary();
 }
 function showPractice() {
   $('sLibrary').style.display = 'none';
   $('sPractice').style.display = '';
   $('kbdock').style.display = '';
+  applyFocus();
+  window.scrollTo(0, 0);
 }
 
 function renderLibrary() {
@@ -475,9 +509,11 @@ onThemeChange(showThemeChoice);
 showThemeChoice();
 
 songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
-const pathView = createPathView({ setView, openSong });
-const plan = createPlanView({ setView, openSong, nextReview: () => (dueToday()[0] || {}).id || null });
+const pathView = createPathView({ setView: (v) => setView(v, { focus: true }), openSong });
+const plan = createPlanView({ setView: (v) => setView(v, { focus: v !== 'plan' }), openSong, nextReview: () => (dueToday()[0] || {}).id || null });
 
+safeAreaFallback();
+window.addEventListener('resize', () => safeAreaFallback());
 initMidi();
 requestPersist();
 updateToday();

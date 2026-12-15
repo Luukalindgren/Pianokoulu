@@ -4,6 +4,8 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 
 ## Mitä sivulla voi tehdä
 
+**Harjoitusnäkymä**: Nuotinluvussa ja Rytmi & korva -välilehdellä valitaan ensin tapa, taso ja asetukset, ja *Aloita harjoitus* avaa harjoituksen omaan näkymäänsä. Siinä ei ole välilehtiä eikä sivupaneeleita, ja koskettimisto on ruudun alareunassa omalla rivillään. Kappaleen harjoittelu avautuu aina tähän näkymään. *Lopeta* palaa valikkoon.
+
 **Nuotinluku**, kuusi tasoa (G-avain viisi nuottia → koko viivasto → apuviivat → F-avain → molemmat avaimet):
 
 - **Soita**: viivastolla näkyy yksi nuotti, soita se. Väärä kosketin näytetään punaisena viivastolla, ja sivu jää odottamaan oikeaa.
