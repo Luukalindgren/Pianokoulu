@@ -49,15 +49,22 @@ try {
 
   const step = async (name, fn) => { await fn(); console.log('ok -', name); };
 
-  await step('Pehmo-teema oletuksena, fontit latautuvat ja klassinen teema valittavissa', async () => {
-    assert.equal(await page.$eval('html', (e) => e.dataset.theme), 'pehmo');
+  await step('Pehmo-teema oletuksena, fontit latautuvat, tumma tila ja klassinen ilme valittavissa', async () => {
+    const attrs = () => page.$eval('html', (e) => e.dataset.theme + '/' + e.dataset.mode);
+    assert.equal(await attrs(), 'pehmo/light');
     await page.evaluate(() => document.fonts.ready);
     const fonts = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
     assert.ok(fonts.includes('Baloo 2') && fonts.includes('Nunito'), 'fontit eivät latautuneet: ' + fonts);
-    await page.select('#themeSel', 'light');
-    assert.equal(await page.$eval('html', (e) => e.dataset.theme), 'light');
+    await page.click('#modeBtn');
+    assert.equal(await attrs(), 'pehmo/dark');
+    assert.equal(await page.$eval('#themeMode button.active', (b) => b.dataset.v), 'dark');
+    assert.equal(await page.$eval('html', (e) => getComputedStyle(e).getPropertyValue('--bg').trim()), '#231d33');
+    await page.select('#themeSel', 'classic');
+    assert.equal(await attrs(), 'dark/dark');
+    await page.$eval('#themeMode button[data-v=light]', (b) => b.click());
+    assert.equal(await attrs(), 'light/light');
     await page.select('#themeSel', 'pehmo');
-    assert.equal(await page.$eval('html', (e) => e.dataset.theme), 'pehmo');
+    assert.equal(await attrs(), 'pehmo/light');
   });
 
   await step('nuotinluku: soitto antaa palautteen', async () => {
@@ -401,13 +408,13 @@ try {
 
   await step('tumma teema', async () => {
     await page.click('nav.tabs button[data-view=drill]');
-    await page.select('#themeSel', 'dark');
+    await page.$eval('#themeMode button[data-v=dark]', (b) => b.click());
     await sleep(100);
-    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.mode), 'dark');
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    assert.notEqual(bg, 'rgb(243, 239, 232)');
+    assert.equal(bg, 'rgb(35, 29, 51)'); // Pehmo · Ilta
     await page.screenshot({ path: join(tmpdir(), 'pk-dark.png') });
-    await page.select('#themeSel', 'auto');
+    await page.$eval('#themeMode button[data-v=light]', (b) => b.click());
   });
 
   await step('päivän ohjelma', async () => {
