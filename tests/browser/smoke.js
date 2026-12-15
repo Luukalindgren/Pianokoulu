@@ -426,12 +426,31 @@ try {
     await page.select('#cProg', 'pop');
   });
 
+  await step('puhelinkoko: mikään ei levene ruutua leveämmäksi ja koskettimisto on alareunassa', async () => {
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await tap('nav.tabs button[data-view=drill]');
+    await page.click('#dGo');
+    await tap('#dModes button[data-mode=sight]');
+    await sleep(200);
+    const m = await page.evaluate(() => ({
+      card: document.querySelector('#svBox').getBoundingClientRect().right,
+      main: document.querySelector('main').getBoundingClientRect().right,
+      kbBottom: document.querySelector('#kbdock').getBoundingClientRect().bottom,
+      h: innerHeight,
+    }));
+    assert.ok(m.card <= m.main + 1, `Prima vista -kortti levenee yli ruudun (${m.card} > ${m.main})`);
+    assert.ok(m.h - m.kbBottom < 30, `koskettimiston alle jää tyhjää (${m.h - m.kbBottom} px)`);
+    await tap('#dModes button[data-mode=play]');
+    await page.click('#focusExit');
+    await page.setViewport({ width: 1200, height: 860 });
+  });
+
   await step('tumma teema', async () => {
     await tap('nav.tabs button[data-view=drill]');
     await page.$eval('#themeMode button[data-v=dark]', (b) => b.click());
     await sleep(100);
     assert.equal(await page.evaluate(() => document.documentElement.dataset.mode), 'dark');
-    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
     assert.equal(bg, 'rgb(35, 29, 51)'); // Pehmo · Ilta
     await page.screenshot({ path: join(tmpdir(), 'pk-dark.png') });
     await page.$eval('#themeMode button[data-v=light]', (b) => b.click());
