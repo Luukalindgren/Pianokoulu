@@ -498,6 +498,36 @@ try {
     await sleep(100);
   });
 
+  await step('teoria: ?-nappi näyttää harjoituksen termit, Teoria-nappi koko sivun', async () => {
+    await tap('nav.tabs button[data-view=drill]');
+    await tap('#dModes button[data-mode=chord]');
+    await tap('#dChordKind button[data-k=int]');
+    await page.click('#dGo');
+    assert.equal(await inFocus(), true);
+    await page.click('#focusHelp');
+    await sleep(50);
+    assert.equal(await page.$eval('#theory', (e) => e.hidden), false);
+    const ctx = await page.$eval('.thctx', (e) => e.textContent);
+    assert.match(ctx, /Intervallit/);
+    for (const w of ['Sekunti', 'Terssi', 'Kvartti', 'Kvintti', 'Seksti', 'Septimi', 'Oktaavi']) assert.ok(ctx.includes(w), w);
+    await page.$eval('.thctxrow:nth-child(3) .linkbtn', (b) => b.click());
+    assert.ok(await page.$eval('#th-terssi', (e) => e.querySelectorAll('svg').length >= 2), 'terssin kuvat puuttuvat');
+    await page.$eval('#th-terssi .thplay', (b) => b.click());
+    await page.click('#thClose');
+    assert.equal(await page.$eval('#theory', (e) => e.hidden), true);
+    assert.equal(await inFocus(), true, 'harjoitusnäkymä ei saa sulkeutua');
+    await tap('#dModes button[data-mode=play]');
+    await page.click('#focusExit');
+    await tap('nav.tabs button[data-view=progress]');
+    await page.click('#theoryBtn');
+    await sleep(50);
+    assert.equal(await page.$eval('.thctx', (e) => getComputedStyle(e).display), 'none');
+    assert.ok(await page.$$eval('.thsec', (e) => e.length) >= 8);
+    assert.ok(await page.$$eval('.thstaff', (e) => e.length) >= 20, 'nuottikuvia puuttuu');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.$eval('#theory', (e) => e.hidden), true);
+  });
+
   await step('oppimispolku: oppitunnit, suositus ja tehtävän avaus', async () => {
     await tap('nav.tabs button[data-view=path]');
     await sleep(100);

@@ -17,6 +17,7 @@
     <h1>Piano<span>koulu</span></h1>
     <span class="today" id="today"></span>
     <button class="weekgoal" id="weekGoal" title="Viikkotavoite"><span class="wgbar"><i id="wgFill"></i></span><span id="wgText"></span></button>
+    <button class="thbtn" id="theoryBtn" aria-label="Teoria ja termit" title="Teoria ja termit"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15.5H5.5c-.8 0-1.5.7-1.5 1.5z"/><path class="f" d="M20 5.5c0-.8-.7-1.5-1.5-1.5H13v15.5h5.5c.8 0 1.5.7 1.5 1.5z"/></svg><span>Teoria</span></button>
   </div>
   <nav class="tabs">
     <button data-view="path" aria-label="Polku"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 21V4"/><path class="f" d="M6 4.5c4-2 6 2 12 0v8c-6 2-8-2-12 0z"/></svg></span><span class="tl">Polku</span><span class="ts" aria-hidden="true">Polku</span></button>
@@ -33,6 +34,15 @@
 <div class="focusbar" id="focusBar">
   <button id="focusExit" aria-label="Lopeta harjoitus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Lopeta</span></button>
   <b id="focusTitle"></b>
+  <button id="focusHelp" class="helpbtn" aria-label="Mitä termit tarkoittavat?"><span class="q" aria-hidden="true">?</span><span>Termit</span></button>
+</div>
+
+<div class="theory" id="theory" role="dialog" aria-modal="true" aria-labelledby="thTitle" hidden>
+  <div class="thhead">
+    <h2 id="thTitle">Teoria ja termit</h2>
+    <button id="thClose" aria-label="Sulje teoria"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Sulje</span></button>
+  </div>
+  <div class="thbody" id="thBody"></div>
 </div>
 
 <div class="toast" id="badgeToast" role="status"></div>
@@ -169,6 +179,7 @@
         <div class="toolbar">
           <button id="sBack" class="ghost">‹ Kappaleet</button>
           <div class="titlebox"><b id="sTitle"></b><small id="sMeta" class="muted"></small></div>
+          <button id="sHelp" class="helpbtn" aria-label="Mitä merkinnät tarkoittavat?"><span class="q" aria-hidden="true">?</span></button>
           <button id="sRestart">Alusta</button>
           <button id="sPlay" class="primary">Aloita</button>
         </div>
@@ -376,6 +387,7 @@
       <div class="pabar"><div class="pafill" id="paFill"></div></div>
       <p class="muted" id="paSummary"></p>
       <div class="panext" id="paNext"></div>
+      <button class="thlink" id="paTheory">Teoria ja termit: mitä terssi, tahtiosoitus tai ♯ tarkoittaa?</button>
     </div>
     <div class="lessons" id="paLessons"></div>
   </section>
