@@ -16,7 +16,9 @@ const res = await build({
   target: ['safari14'],
 });
 const js = res.outputFiles[0].text;
-const css = readFileSync(join(root, 'css/style.css'), 'utf8');
+// Fontit upotetaan data-URI:ina, jotta yksitiedostoversiokin saa Pehmo-teeman fontit.
+const css = readFileSync(join(root, 'css/style.css'), 'utf8')
+  .replace(/url\(\.\.\/fonts\/([\w.-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${readFileSync(join(root, 'fonts', f)).toString('base64')})`);
 const icon = readFileSync(join(root, 'icon.svg'), 'utf8');
 let html = readFileSync(join(root, 'index.html'), 'utf8');
 html = html

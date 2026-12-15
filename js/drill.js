@@ -489,6 +489,7 @@ export function createDrill({ keyboard, onPractice }) {
     for (const n of answerNames(candidates())) {
       const b = document.createElement('button');
       b.textContent = n;
+      b.dataset.l = n[0]; // sävelen kirjain: Pehmo-teema värittää napit sävelittäin
       b.addEventListener('click', () => onName(n));
       names.appendChild(b);
     }

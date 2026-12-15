@@ -75,6 +75,7 @@ export class Keyboard {
     for (let m = lo; m <= hi; m++) {
       const d = document.createElement('div');
       d.dataset.m = m;
+      d.dataset.pc = ((m % 12) + 12) % 12; // Pehmo-teema värittää valkoisten koskettimien täplät sävelittäin
       if (isWhite(m)) {
         d.className = 'key w';
         d.style.left = xi * ww + 'px';
