@@ -6,7 +6,7 @@ import { createPractice } from './practice.js';
 import { createTrainers } from './trainers.js';
 import * as songs from './songs.js';
 import * as store from './storage.js';
-import { getTheme, setTheme } from './theme.js';
+import { getStyle, setStyle, getMode, setMode, onThemeChange } from './theme.js';
 import { createPlanView } from './planview.js';
 import { createPathView } from './pathview.js';
 import * as review from './review.js';
@@ -462,8 +462,17 @@ setSound(soundEl.checked);
 soundEl.addEventListener('change', () => { setSound(soundEl.checked); store.save('sound', soundEl.checked); });
 
 const themeEl = $('themeSel');
-themeEl.value = getTheme();
-themeEl.addEventListener('change', () => setTheme(themeEl.value));
+themeEl.addEventListener('change', () => setStyle(themeEl.value));
+document.querySelectorAll('#themeMode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.v)));
+// Yläpalkin pikavalinta: vaihtaa vaalean ja tumman välillä (Auto-tilasta näkyvän vastakohtaan)
+$('modeBtn').addEventListener('click', () => setMode(document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark'));
+function showThemeChoice() {
+  themeEl.value = getStyle();
+  document.querySelectorAll('#themeMode button').forEach((b) => b.classList.toggle('active', b.dataset.v === getMode()));
+  $('modeBtn').title = document.documentElement.dataset.mode === 'dark' ? 'Vaihda vaaleaan' : 'Vaihda tummaan';
+}
+onThemeChange(showThemeChoice);
+showThemeChoice();
 
 songs.migrate().then(() => { if (view === 'songs' && !practiceOpenId) renderLibrary(); });
 const pathView = createPathView({ setView, openSong });

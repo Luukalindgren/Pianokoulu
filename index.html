@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="css/style.css">
-<script>/* teema ennen ensimmäistä piirtoa, ettei sivu välähdä */try{var t=JSON.parse(localStorage.getItem('pianokoulu.theme')||'"pehmo"');if(t==='auto')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>/* teema ennen ensimmäistä piirtoa, ettei sivu välähdä (sama logiikka kuin js/themepick.js) */try{var g=function(k){return JSON.parse(localStorage.getItem('pianokoulu.'+k)||'null')},t=g('theme'),m=g('themeMode'),M=['light','dark','auto'],s='pehmo';if(M.indexOf(m)<0)m=null;if(t==='classic'){s='classic';m=m||'auto'}else if(M.indexOf(t)>=0){s='classic';m=m||t}m=m||'light';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=s==='pehmo'?'pehmo':d?'dark':'light';document.documentElement.dataset.mode=d?'dark':'light'}catch(e){}</script>
 </head>
 <body>
 <header class="top">
@@ -27,6 +27,7 @@
     <button data-view="progress" aria-label="Edistyminen"><span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24"><rect class="f" x="3.5" y="12" width="5" height="8.5" rx="2"/><rect class="f" x="9.5" y="7.5" width="5" height="13" rx="2"/><rect class="f" x="15.5" y="3.5" width="5" height="17" rx="2"/></svg></span><span class="tl">Edistyminen</span><span class="ts" aria-hidden="true">Edistys</span></button>
   </nav>
   <div class="midi"><span class="dot" id="midiDot"></span><span id="midiText">MIDI: haetaan…</span></div>
+  <button class="modebtn" id="modeBtn" aria-label="Vaihda vaalea tai tumma tila"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></button>
 </header>
 
 <div class="toast" id="badgeToast" role="status"></div>
@@ -126,8 +127,10 @@
         <h2>Asetukset</h2>
         <label class="row">Vihje
           <select id="dHints"></select></label>
-        <label class="row">Teema
-          <select id="themeSel"><option value="pehmo">Pehmo</option><option value="light">Klassinen vaalea</option><option value="dark">Klassinen tumma</option><option value="auto">Klassinen, järjestelmän mukaan</option></select></label>
+        <label class="row">Ilme
+          <select id="themeSel"><option value="pehmo">Pehmo</option><option value="classic">Klassinen</option></select></label>
+        <div class="row">Vaalea vai tumma
+          <span class="seg modeseg" id="themeMode" role="group" aria-label="Vaalea vai tumma"><button data-v="light">Vaalea</button><button data-v="dark">Tumma</button><button data-v="auto" title="Järjestelmän mukaan">Auto</button></span></div>
         <label class="row">Ääni ruudun koskettimille
           <span class="switch"><input type="checkbox" id="soundToggle" checked><span></span></span></label>
         <div class="note">Tietokoneella näppäimet A S D F G H J K soittavat valkoiset koskettimet ja W E T Y U mustat. Z ja X vaihtavat oktaavia (nyt <b id="octNow">4</b>).

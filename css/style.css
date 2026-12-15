@@ -404,6 +404,12 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
   --grape: #b7a8ff; --grape-d: #8d7be6;
   --pink: #ffb3d9; --pink-d: #e486b6;
   --soft-sh: #f1cfc2;
+  --on-pastel: #3d2f4f;
+  --ico-f: #f5ecf0;
+  --earned-bg: #fff6d8;
+  --key-w: #ffffff;
+  --key-b: #4a3b5e;
+  --key-line: #ead9d0;
   --card-sh: 0 6px 0 #f1cfc2, 0 14px 22px rgba(120,70,60,.12);
   --fun: "Baloo 2", "Arial Rounded MT Bold", -apple-system, sans-serif;
   color-scheme: light;
@@ -417,12 +423,12 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 :root[data-theme="pehmo"] button { border: 0; border-radius: 14px; background: var(--btn); font-weight: 700;
   box-shadow: 0 3px 0 var(--soft-sh); transition: transform .06s, box-shadow .06s; }
 :root[data-theme="pehmo"] button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--soft-sh); }
-:root[data-theme="pehmo"] button.primary { background: var(--sun); color: var(--ink); font-family: var(--fun); font-weight: 800;
+:root[data-theme="pehmo"] button.primary { background: var(--sun); color: var(--on-pastel); font-family: var(--fun); font-weight: 800;
   border-radius: 999px; padding: 8px 20px; box-shadow: 0 4px 0 var(--sun-d); }
 :root[data-theme="pehmo"] button.primary:active { box-shadow: 0 1px 0 var(--sun-d); }
 :root[data-theme="pehmo"] button.ghost, :root[data-theme="pehmo"] .linkbtn, :root[data-theme="pehmo"] .weekgoal,
 :root[data-theme="pehmo"] .songmain { box-shadow: none; background: none; }
-:root[data-theme="pehmo"] button.active { color: var(--ink); background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }
+:root[data-theme="pehmo"] button.active { color: var(--on-pastel); background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }
 :root[data-theme="pehmo"] select, :root[data-theme="pehmo"] input[type=text], :root[data-theme="pehmo"] input[type=number],
 :root[data-theme="pehmo"] .loopbox input, :root[data-theme="pehmo"] .plstep input {
   border: 0; border-radius: 10px; background: var(--well2); color: var(--ink); padding: 6px 8px; font-weight: 700; }
@@ -434,7 +440,7 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 :root[data-theme="pehmo"] .card, :root[data-theme="pehmo"] .songcard, :root[data-theme="pehmo"] .badge,
 :root[data-theme="pehmo"] .planbar { border: 0; border-radius: 24px; box-shadow: var(--card-sh); }
 :root[data-theme="pehmo"] .songcard, :root[data-theme="pehmo"] .badge { border-radius: 18px; box-shadow: 0 4px 0 var(--soft-sh); }
-:root[data-theme="pehmo"] .badge.earned { background: #fff6d8; box-shadow: 0 4px 0 var(--sun-d); }
+:root[data-theme="pehmo"] .badge.earned { background: var(--earned-bg); box-shadow: 0 4px 0 var(--sun-d); }
 :root[data-theme="pehmo"] .panel { padding: 14px 16px; }
 :root[data-theme="pehmo"] .tbl th, :root[data-theme="pehmo"] .tbl td, :root[data-theme="pehmo"] .slow li,
 :root[data-theme="pehmo"] .ltasks li { border-color: var(--line); }
@@ -454,16 +460,16 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 :root[data-theme="pehmo"] .brand h1 span { color: var(--coral); }
 :root[data-theme="pehmo"] .today { font-weight: 700; }
 :root[data-theme="pehmo"] .weekgoal { font-weight: 700; }
-:root[data-theme="pehmo"] .weekgoal .wgbar { height: 8px; border-radius: 4px; background: #fff; box-shadow: inset 0 1px 0 var(--soft-sh); }
+:root[data-theme="pehmo"] .weekgoal .wgbar { height: 8px; border-radius: 4px; background: var(--paper); box-shadow: inset 0 1px 0 var(--soft-sh); }
 :root[data-theme="pehmo"] .weekgoal .wgbar i { background: var(--mint-d); border-radius: 4px; }
-:root[data-theme="pehmo"] .midi { background: #fff; border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 12px; color: var(--ink);
+:root[data-theme="pehmo"] .midi { background: var(--paper); border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 12px; color: var(--ink);
   box-shadow: 0 3px 0 var(--soft-sh); width: auto; }
-:root[data-theme="pehmo"] .midi:has(.dot.on) { background: var(--mint); box-shadow: 0 3px 0 var(--mint-d); }
+:root[data-theme="pehmo"] .midi:has(.dot.on) { color: var(--on-pastel); background: var(--mint); box-shadow: 0 3px 0 var(--mint-d); }
 :root[data-theme="pehmo"] .dot { background: var(--grey); }
-:root[data-theme="pehmo"] .dot.on { background: var(--ink); }
+:root[data-theme="pehmo"] .dot.on { background: var(--on-pastel); }
 
 /* Välilehdet: kelluva telakka, täytetyt ikonit, jokaisella välilehdellä oma värinsä */
-:root[data-theme="pehmo"] nav.tabs { background: #fff; border-radius: 22px; padding: 6px; gap: 4px; box-shadow: var(--card-sh); }
+:root[data-theme="pehmo"] nav.tabs { background: var(--paper); border-radius: 22px; padding: 6px; gap: 4px; box-shadow: var(--card-sh); }
 :root[data-theme="pehmo"] nav.tabs button { display: inline-flex; align-items: center; gap: 6px; background: none; box-shadow: none;
   border-radius: 16px; padding: 4px 12px 4px 6px; color: var(--muted); font-weight: 800; }
 :root[data-theme="pehmo"] nav.tabs button:active { transform: none; }
@@ -471,9 +477,9 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
   border-radius: 12px; color: var(--muted); }
 :root[data-theme="pehmo"] nav.tabs .ti svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.3;
   stroke-linecap: round; stroke-linejoin: round; }
-:root[data-theme="pehmo"] nav.tabs .ti .f { fill: #f5ecf0; }
+:root[data-theme="pehmo"] nav.tabs .ti .f { fill: var(--ico-f); }
 :root[data-theme="pehmo"] nav.tabs button.active { color: var(--ink); background: none; box-shadow: none; }
-:root[data-theme="pehmo"] nav.tabs button.active .ti { background: var(--tc); box-shadow: 0 4px 0 var(--tcd); color: var(--ink); }
+:root[data-theme="pehmo"] nav.tabs button.active .ti { background: var(--tc); box-shadow: 0 4px 0 var(--tcd); color: var(--on-pastel); }
 :root[data-theme="pehmo"] nav.tabs button.active .ti .f { fill: #fff; }
 :root[data-theme="pehmo"] nav.tabs [data-view=path] { --tc: var(--mint); --tcd: var(--mint-d); }
 :root[data-theme="pehmo"] nav.tabs [data-view=drill] { --tc: var(--sun); --tcd: var(--sun-d); }
@@ -498,16 +504,17 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 
 /* Tilavalitsimet: erilliset pillerit, valittu taivaansininen */
 :root[data-theme="pehmo"] .seg { background: none; padding: 2px 0 4px; gap: 8px; border-radius: 0; }
-:root[data-theme="pehmo"] .seg button { background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 800;
+:root[data-theme="pehmo"] .seg button { background: var(--paper); border-radius: 999px; padding: 7px 14px; font-size: 13px; font-weight: 800;
   box-shadow: 0 3px 0 var(--soft-sh); color: var(--ink); }
-:root[data-theme="pehmo"] .seg button.active { background: var(--sky); box-shadow: 0 4px 0 var(--sky-d); color: var(--ink); }
+:root[data-theme="pehmo"] .seg button.active { background: var(--sky); box-shadow: 0 4px 0 var(--sky-d); color: var(--on-pastel); }
 :root[data-theme="pehmo"] .card > .seg.modes { margin: 14px 14px 0; }
 :root[data-theme="pehmo"] .lvl { border-radius: 16px; }
 :root[data-theme="pehmo"] .lvl.active, :root[data-theme="pehmo"] .techkeys button.active { background: var(--accent-soft); box-shadow: 0 3px 0 var(--sky-d); color: var(--ink); }
 
 /* Nimipainikkeet sävelittäin pastelliväreissä */
 :root[data-theme="pehmo"] .namebtns { gap: 6px; padding: 2px 12px 14px; }
-:root[data-theme="pehmo"] .namebtns button { --nc: #fff; --ncd: var(--soft-sh); background: var(--nc); box-shadow: 0 5px 0 var(--ncd); border-radius: 16px; color: var(--ink); }
+:root[data-theme="pehmo"] .namebtns button { --nc: var(--paper); --ncd: var(--soft-sh); background: var(--nc); box-shadow: 0 5px 0 var(--ncd); border-radius: 16px; color: var(--ink); }
+:root[data-theme="pehmo"] .namebtns button[data-l] { color: var(--on-pastel); }
 :root[data-theme="pehmo"] .namebtns button:active { box-shadow: 0 2px 0 var(--ncd); transform: translateY(3px); }
 :root[data-theme="pehmo"] .namebtns button[data-l=C] { --nc: #ff9b9b; --ncd: #e07272; }
 :root[data-theme="pehmo"] .namebtns button[data-l=D] { --nc: #ffbe7a; --ncd: #e89a4e; }
@@ -520,9 +527,10 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 
 /* Koskettimisto: pyöreät koskettimet ja sävelten väritäplät */
 :root[data-theme="pehmo"] .kbwrap { border-radius: 22px; box-shadow: var(--card-sh); }
-:root[data-theme="pehmo"] .key { border-color: #ead9d0; }
+:root[data-theme="pehmo"] .key { border-color: var(--key-line); }
+:root[data-theme="pehmo"] .key.w { background: var(--key-w); }
 :root[data-theme="pehmo"] .key.w { border-radius: 0 0 9px 9px; padding-bottom: 20px; font-weight: 800; }
-:root[data-theme="pehmo"] .key.b { background: #4a3b5e; border-color: #3d2f4f; border-radius: 0 0 7px 7px; }
+:root[data-theme="pehmo"] .key.b { background: var(--key-b); border-color: var(--key-b); border-radius: 0 0 7px 7px; }
 :root[data-theme="pehmo"] .key.w::after { content: ""; position: absolute; bottom: 8px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px;
   border-radius: 50%; background: var(--kc, transparent); }
 :root[data-theme="pehmo"] .key[data-pc="0"] { --kc: #ff9b9b; }
@@ -540,24 +548,24 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
 /* Pienet palat */
 :root[data-theme="pehmo"] .progress, :root[data-theme="pehmo"] .pabar { height: 10px; border-radius: 999px; background: var(--well2); }
 :root[data-theme="pehmo"] .progress div, :root[data-theme="pehmo"] .pafill { background: var(--mint-d); border-radius: 999px; }
-:root[data-theme="pehmo"] .panext { background: var(--coral); border-radius: 20px; box-shadow: 0 5px 0 var(--coral-d); color: var(--ink); }
-:root[data-theme="pehmo"] .panext .muted { color: var(--ink); opacity: .8; }
+:root[data-theme="pehmo"] .panext { background: var(--coral); border-radius: 20px; box-shadow: 0 5px 0 var(--coral-d); color: var(--on-pastel); }
+:root[data-theme="pehmo"] .panext .muted { color: var(--on-pastel); opacity: .8; }
 :root[data-theme="pehmo"] .lesson.current { box-shadow: 0 0 0 3px var(--sun), var(--card-sh); }
 :root[data-theme="pehmo"] .lesson .lnum { background: var(--well); }
-:root[data-theme="pehmo"] .lesson.complete .lnum { background: var(--mint); color: var(--ink); }
+:root[data-theme="pehmo"] .lesson.complete .lnum { background: var(--mint); color: var(--on-pastel); }
 :root[data-theme="pehmo"] .ltasks .ltcheck { color: var(--mint-d); }
 :root[data-theme="pehmo"] .plstep { background: var(--well2); border-radius: 14px; }
-:root[data-theme="pehmo"] .plnum, :root[data-theme="pehmo"] .duebadge { background: var(--grape); color: var(--ink); }
+:root[data-theme="pehmo"] .plnum, :root[data-theme="pehmo"] .duebadge { background: var(--grape); color: var(--on-pastel); }
 :root[data-theme="pehmo"] .daybar { background: var(--sky); border-radius: 6px 6px 2px 2px; }
 :root[data-theme="pehmo"] .wkday b { background: var(--well2); border-radius: 12px; }
-:root[data-theme="pehmo"] .wkday.met b { background: var(--mint); color: var(--ink); }
+:root[data-theme="pehmo"] .wkday.met b { background: var(--mint); color: var(--on-pastel); }
 :root[data-theme="pehmo"] .wkday.today b { box-shadow: inset 0 0 0 2px var(--mint-d); }
-:root[data-theme="pehmo"] .toast { background: var(--coral); color: var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--coral-d), 0 12px 24px rgba(120,70,60,.18); }
+:root[data-theme="pehmo"] .toast { background: var(--coral); color: var(--on-pastel); border-radius: 18px; box-shadow: 0 5px 0 var(--coral-d), 0 12px 24px rgba(120,70,60,.18); }
 :root[data-theme="pehmo"] .banner { border-radius: 16px; }
-:root[data-theme="pehmo"] .banner button { background: var(--mint); color: var(--ink); box-shadow: 0 3px 0 var(--mint-d); }
+:root[data-theme="pehmo"] .banner button { background: var(--mint); color: var(--on-pastel); box-shadow: 0 3px 0 var(--mint-d); }
 :root[data-theme="pehmo"] .banner.warn button { background: var(--coral); box-shadow: 0 3px 0 var(--coral-d); }
-:root[data-theme="pehmo"] .banner.warn button.ghost { background: #fff; box-shadow: 0 3px 0 var(--soft-sh); border: 0; }
-:root[data-theme="pehmo"] .tappad { border-radius: 22px; border: 3px dashed var(--sky-d); background: #eef7ff; color: var(--ink); box-shadow: none; }
+:root[data-theme="pehmo"] .banner.warn button.ghost { background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 var(--soft-sh); border: 0; }
+:root[data-theme="pehmo"] .tappad { border-radius: 22px; border: 3px dashed var(--sky-d); background: var(--accent-soft); color: var(--ink); box-shadow: none; }
 :root[data-theme="pehmo"] .eprompt { color: var(--ink); }
 :root[data-theme="pehmo"] .timer { color: var(--coral-d); }
 :root[data-theme="pehmo"] .cchart .cbar { border: 0; background: var(--well2); border-radius: 14px; }
@@ -573,3 +581,61 @@ nav.tabs .ti, nav.tabs .ts { display: none; }
   border-radius: 50%; background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }
 :root[data-theme="pehmo"] input[type=range]::-moz-range-track { height: 10px; border-radius: 999px; background: var(--well); }
 :root[data-theme="pehmo"] input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--sky); box-shadow: 0 3px 0 var(--sky-d); }
+
+/* Pehmo · Ilta: Pehmon tumma tila (data-mode="dark"). Tumma luumunvioletti pohja ja hento pisteruudukko,
+   pastellit ja sävelvärit samat kuin vaaleassa. */
+:root[data-theme="pehmo"][data-mode="dark"] {
+  --paper: #342b4a;
+  --ink: #f5eefc;
+  --muted: #b9aecb;
+  --line: #4a3f62;
+  --bg: #231d33;
+  --ok: #7fdcc0;
+  --early: #8ccdff;
+  --late: #ffbe7a;
+  --short: #b6dd7f;
+  --bad: #ff9b9b;
+  --accent: #8ccdff;
+  --accent-soft: #2f3a5c;
+  --btn: #342b4a;
+  --well: #2b2440;
+  --well2: #2b2440;
+  --grey: #6b5f80;
+  --bar: #4a3f62;
+  --veil: rgba(52,43,74,.92);
+  --ok-soft: #22403a;
+  --ok-ink: #a6ecd6;
+  --bad-soft: #4a2a3a;
+  --fall-bg: #16111f;
+  --hand-r: #8ccdff;
+  --hand-l: #ffbe7a;
+  --soft-sh: #16111f;
+  --card-sh: 0 6px 0 #16111f, 0 14px 22px rgba(0,0,0,.28);
+  --on-pastel: #2a2238;
+  --ico-f: #4a3f62;
+  --earned-bg: #4a4030;
+  --key-w: #f5eefc;
+  --key-b: #16111f;
+  --key-line: #cbbfdc;
+  color-scheme: dark;
+}
+:root[data-theme="pehmo"][data-mode="dark"] body {
+  background-color: var(--bg);
+  background-image: radial-gradient(#3a3150 1.4px, transparent 1.6px); background-size: 22px 22px;
+}
+:root[data-theme="pehmo"][data-mode="dark"] .key.w.mark { background: #cfe7ff; }
+:root[data-theme="pehmo"][data-mode="dark"] .key.w.down { background: #ddd0ee; }
+:root[data-theme="pehmo"][data-mode="dark"] .key.w { color: #6b5f80; }
+
+/* Asetusten valitsimet: ilme ja vaalea/tumma tila */
+.modeseg { flex-wrap: nowrap; }
+.modeseg button { padding: 5px 10px; font-size: 13px; }
+/* Yläpalkin vaalea/tumma-pikavalinta: tummassa tilassa näkyy aurinko, vaaleassa kuu */
+.modebtn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 30px; padding: 0; border-radius: 999px; color: var(--muted); flex: none; }
+.modebtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.modebtn .moon { fill: currentColor; }
+:root[data-mode="dark"] .modebtn .moon, :root:not([data-mode="dark"]) .modebtn .sun { display: none; }
+:root[data-theme="pehmo"] .modebtn { background: var(--paper); color: var(--ink); }
+:root[data-theme="pehmo"][data-mode="dark"] .modebtn { color: var(--sun); }
+@media (max-width: 560px) { :root:not([data-theme="pehmo"]) .midi { width: auto; flex: 1 1 calc(100% - 60px); } }
+@media (max-width: 760px) { :root[data-theme="pehmo"] .modebtn { margin-left: 0; } }
