@@ -703,5 +703,7 @@ export function createTrainers({ keyboard, onPractice, openExercise }) {
     activate() { active = true; setKind(kind); },
     deactivate() { if (active) keyboard.setMarks(new Set()); active = false; stopRhythm(); stopChords(); clearTimeout(e.timer); },
     wantsKeyboard: () => kind === 'ear' || kind === 'chords',
+    /** Teoriasivun ?-nappia varten: valittu harjoitus ja korvakuulotason laji. */
+    context: () => ({ kind, ear: EAR_LEVELS[e.level].kind }),
   };
 }

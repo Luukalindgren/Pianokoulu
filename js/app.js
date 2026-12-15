@@ -15,6 +15,8 @@ import { renderReadingChart } from './sightview.js';
 import * as ach from './achievements.js';
 import { pathState } from './path.js';
 import * as backup from './backup.js';
+import { contextFor } from './theory.js';
+import { createTheory } from './theoryview.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -150,6 +152,21 @@ $('focusExit').addEventListener('click', () => {
 });
 document.querySelectorAll('#dModes button, #tKind button').forEach((b) => b.addEventListener('click', applyFocus));
 document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+// ---------- Teoria ----------
+// ?-napit avaavat teoriasivun niin, että ylimpänä ovat nykyisen harjoituksen termit.
+const theory = createTheory();
+function theoryContext() {
+  if (view === 'drill') return contextFor({ view, mode: drill.state.mode, chordKind: drill.state.chordKind });
+  if (view === 'train') return contextFor({ view, ...trainers.context() });
+  if (view === 'songs' && practiceOpenId) return contextFor({ view });
+  return null;
+}
+const openTheory = () => theory.open(theoryContext());
+$('theoryBtn').addEventListener('click', openTheory);
+$('focusHelp').addEventListener('click', openTheory);
+$('sHelp').addEventListener('click', openTheory);
+$('paTheory').addEventListener('click', () => theory.open());
 
 // ---------- Kertaus ----------
 // Kertaustila päivitetään kappalelokista aina, kun sitä tarvitaan.
