@@ -153,3 +153,27 @@ export function autoTempo(acc, tempo, mode) {
   if (mode !== 'tempo' || acc < 90 || tempo >= 1.5) return null;
   return Math.min(150, Math.round(tempo * 100) + 5);
 }
+
+/**
+ * Kelaus edistymispalkista: osuus x (0–1) välillä [a, b) -> sen tahdin alku, johon x osuu.
+ * Tahdin alkuun hyppääminen on musiikillisesti luontevampaa kuin keskelle tahtia.
+ */
+export function seekTarget(bars, x, a, b) {
+  const t = a + Math.max(0, Math.min(1, x)) * (b - a);
+  let s = a;
+  for (const bt of bars) {
+    if (bt > t + 1e-6 || bt >= b - 1e-6) break;
+    if (bt >= a - 1e-6) s = bt;
+  }
+  return s;
+}
+
+/**
+ * Siirry kohtaan t (silmukan loppu b). Kohdasta t eteenpäin nuotit nollataan ja osoittimet
+ * siirretään, jolloin Odota-tila odottaa ensimmäistä askelta t:n jälkeen ja Tempo-tila
+ * ei merkitse ohitettuja nuotteja virheiksi. lead: aika ennen t:tä, josta kello lähtee.
+ */
+export function seek(P, t, b, lead = 0) {
+  resetRange(P, t, b);
+  P.time = t - lead;
+}

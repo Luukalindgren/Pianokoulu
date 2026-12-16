@@ -214,6 +214,11 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px; }
 #sPlay { min-width: 84px; }
 .progress { height: 4px; background: var(--well2); margin: 0 12px; border-radius: 2px; overflow: hidden; }
 .progress div { height: 100%; width: 0; background: var(--accent); }
+.seek { padding: 9px 0; margin: -5px 0; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.seek .progress { transition: height .12s; }
+.seek:hover .progress, .seek.scrubbing .progress, .seek:focus-visible .progress { height: 8px; }
+.seek:focus { outline: none; }
+.seek:focus-visible .progress { box-shadow: 0 0 0 2px var(--accent); }
 .info { font-size: 13px; color: var(--muted); padding: 6px 14px; font-variant-numeric: tabular-nums; }
 .dyn { font-size: 14px; padding: 0 14px 4px; min-height: 0; }
 .dyn:empty { display: none; }
@@ -782,3 +787,4 @@ body.thopen { overflow: hidden; }
 .backing .nudge { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .bktracks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .backing [hidden] { display: none !important; }
+:root[data-theme="pehmo"] .seek:hover .progress, :root[data-theme="pehmo"] .seek.scrubbing .progress, :root[data-theme="pehmo"] .seek:focus-visible .progress { height: 14px; }

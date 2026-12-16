@@ -22,7 +22,7 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 - **Tempo**: kappale etenee valitulla tempolla (25–150 %), osumat ja ohitukset lasketaan. Alussa tahdin esilaskenta.
 - **Kuuntele**: sivu soittaa kappaleen ja näyttää koskettimet.
 - Näkymänä nuotit isolla nuottiviivastolla tai putoavat nuotit koskettimiston yllä. Nuottikuvassa on oikeat nuottiarvot, tauot, palkit ja etumerkit; sävellaji luetaan tiedostosta tai päätellään nuoteista.
-- Oikea, vasen tai molemmat kädet, toinen käsi voi soida taustalla. Tahtivälin toisto (silmukka), metronomi.
+- Oikea, vasen tai molemmat kädet, toinen käsi voi soida taustalla. Tahtivälin toisto (silmukka), metronomi. Edistymispalkkia napauttamalla tai vetämällä kelaat kappaleessa (silmukan ollessa päällä silmukan sisällä) tahdin alkuun; tausta seuraa.
 - Raidat voi jakaa käsille itse, jos automaattinen jako menee väärin.
 
 **Rytmi & korva**:

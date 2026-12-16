@@ -690,6 +690,38 @@ try {
     assert.equal(d.rate, 0.5);
     assert.equal(d.pitch, true);
     assert.ok(Math.abs(d.d) < 0.12, 'tahdissa hidastettuna: ' + JSON.stringify(d));
+    // Kelaus edistymispalkista: napautus siirtää tahdin alkuun ja MP3 seuraa uuteen kohtaan
+    const seekBox = await (await page.$('#sSeek')).boundingBox();
+    const seekState = () => page.evaluate(() => { const S = window.pianokoulu.practice._state; return { seekT: S.seekT, time: S.time, bars: S.song.bars, dur: S.song.duration, scrub: S.scrubbing }; });
+    await page.mouse.click(seekBox.x + seekBox.width * 0.6, seekBox.y + seekBox.height / 2);
+    let sk = await seekState();
+    const want = sk.bars.filter((b) => b <= sk.dur * 0.6 + 1e-6 && b < sk.dur - 0.01).pop();
+    assert.equal(sk.seekT, want, 'kelattiin tahdin alkuun: ' + JSON.stringify(sk));
+    assert.ok(want > 2, 'kelaus eteenpäin');
+    assert.equal(sk.scrub, false);
+    await sleep(1200);
+    d = await drift();
+    assert.equal(d.st, 'running', 'MP3 jatkuu kelauksen jälkeen');
+    assert.ok(d.midi >= want - 0.6, 'aika uudessa kohdassa: ' + JSON.stringify(d));
+    assert.ok(Math.abs(d.d) < 0.12, 'tahdissa kelauksen jälkeen: ' + JSON.stringify(d));
+    // veto taaksepäin kosketuksella: vedon ajan tausta odottaa, irrotus jatkaa uudesta kohdasta
+    const cdp = await page.createCDPSession();
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: seekBox.y + seekBox.height / 2 }] });
+    await touch('touchStart', seekBox.x + seekBox.width * 0.9);
+    await touch('touchMove', seekBox.x + seekBox.width * 0.5);
+    await touch('touchMove', seekBox.x + seekBox.width * 0.05);
+    await sleep(300);
+    sk = await seekState();
+    assert.equal(sk.scrub, true, 'veto käynnissä');
+    assert.equal(sk.seekT, 0);
+    d = await drift();
+    assert.equal(d.st, 'idle', 'tausta odottaa vedon ajan');
+    await touch('touchEnd');
+    await sleep(1200);
+    d = await drift();
+    assert.equal(d.st, 'running', 'MP3 jatkuu vedon jälkeen');
+    assert.ok(d.midi < want, 'palattiin alkuun: ' + JSON.stringify(d));
+    assert.ok(Math.abs(d.d) < 0.12, 'tahdissa vedon jälkeen: ' + JSON.stringify(d));
     // A–B-silmukka tahti 2 (2–4 s): haku silmukan alkuun, lähde seuraa
     await page.$eval('#sFrom', (e) => { e.value = 2; });
     await page.$eval('#sTo', (e) => { e.value = 2; });

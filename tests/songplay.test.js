@@ -96,3 +96,37 @@ test('pitkä hiljaisuus alussa ohitetaan ensimmäisen nuotin tahtiin', () => {
   assert.equal(play.songStart([], bars), 0);
   assert.equal(play.songStart([{ t: 36.4 }]), 0); // ilman tahtiviivoja alusta
 });
+
+test('kelaus: kohde on napautetun tahdin alku silmukan sisällä', () => {
+  const bars = [0, 2, 4, 6, 8];
+  assert.equal(play.seekTarget(bars, 0, 0, 10), 0);
+  assert.equal(play.seekTarget(bars, 0.45, 0, 10), 4); // 4.5 s -> tahti alkaa 4 s
+  assert.equal(play.seekTarget(bars, 1, 0, 10), 8);
+  assert.equal(play.seekTarget(bars, -1, 0, 10), 0);
+  // silmukka 2–6 s: ei mennä silmukan ulkopuolelle
+  assert.equal(play.seekTarget(bars, 0, 2, 6), 2);
+  assert.equal(play.seekTarget(bars, 0.99, 2, 6), 4);
+  assert.equal(play.seekTarget(bars, 1, 2, 6), 4);
+});
+
+test('kelaus: Odota-tila odottaa uuden kohdan askelta ja Tempo-tila ei merkitse ohitettuja', () => {
+  const W = state('wait');
+  play.resetRange(W, 0, 9);
+  play.seek(W, 1, 9, 0.3);
+  assert.equal(W.time, 0.7);
+  assert.equal(W.steps[W.stepIdx].t, 1);
+  assert.equal(play.clampTime(W, 5, 9), 1);
+  // takaisinpäin: aiemmin soitetut nollautuvat
+  play.pressWait(W, 72);
+  play.seek(W, 0, 9);
+  assert.equal(W.stepIdx, 0);
+  assert.ok(W.notes.every((n) => n.st === 0));
+  assert.deepEqual(W.stats, { hit: 0, miss: 0, wrong: 0 });
+
+  const T = state('tempo');
+  play.resetRange(T, 0, 9);
+  play.seek(T, 1, 9);
+  T.time = 1.05;
+  assert.deepEqual(play.sweepMisses(T, 9), []);
+  assert.equal(play.pressTempo(T, 72).kind, 'hit');
+});
