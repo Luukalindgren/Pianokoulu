@@ -76,6 +76,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     maxD: 1,
     raf: 0,
     sounding: new Map(),
+    scrubbing: false, // edistymispalkkia vedetään: kello ja tausta odottavat
     held: false, // Odota-tila pysähtyi soittamattomaan askeleeseen (tausta tauolla)
   };
 
@@ -129,6 +130,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     // Tempotilassa yhden tahdin esisyke (jos päällä)
     S.time = a - (useCountIn() ? leadIn(countSpb(), beatsPerBar()) : S.mode === 'wait' ? 0.6 : 1.0);
     S.count = -1;
+    S.seekT = undefined;
     S.ptr = lowerBound(S.time);
     S.dynStats = dyn.newStats();
     S.tmStats = timing.newStats();
@@ -151,7 +153,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const dt = Math.min(0.1, (now - (S.last || now)) / 1000);
     S.last = now;
     Object.assign(COL, colors());
-    if (S.playing) advance(dt);
+    if (S.playing && !S.scrubbing) advance(dt);
     syncBacking();
     updateMarks();
     if (S.view === 'staff') drawStaff(); else drawFall();
@@ -262,7 +264,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       return;
     }
     const srcT = bkr.toSource(S.time, bkv.offsetMs());
-    const run = bkr.shouldRun({ playing: S.playing && S.active && !S.editing, held: S.held, srcT, duration: src.duration, midiT: S.time, end: loopEnd() });
+    const run = bkr.shouldRun({ playing: S.playing && S.active && !S.editing && !S.scrubbing, held: S.held, srcT, duration: src.duration, midiT: S.time, end: loopEnd() });
     if (run && st === 'idle') src.play(srcT, S.tempo);
     else if (!run && st !== 'idle') src.pause();
   }
@@ -510,6 +512,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     const a = loopStart(), b = loopEnd();
     const pr = Math.max(0, Math.min(1, (S.time - a) / Math.max(0.1, b - a)));
     $('sProgress').style.width = (pr * 100).toFixed(1) + '%';
+    $('sSeek').setAttribute('aria-valuenow', Math.round(pr * 100));
     const bar = Math.max(1, S.song.bars.filter((x) => x <= S.time + 0.001).length);
     let txt = `Tahti ${Math.min(bar, barCount())}/${barCount()}`;
     if (S.mode !== 'listen') txt += ` · oikein ${S.stats.hit}` + (S.mode === 'tempo' ? ` · ohi ${S.stats.miss}` : '') + ` · väärät ${S.stats.wrong}`;
@@ -885,6 +888,67 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     if (document.hidden && S.active && S.playing) { S.playing = false; audio.allOff(); updatePlayBtn(); syncBacking(); }
   });
   $('sRestart').addEventListener('click', () => reset());
+
+  // ---------- Kelaus edistymispalkista ----------
+  // Napautus tai veto siirtää kappaleen (tai silmukan) sen tahdin alkuun. Vedon ajan kello ja
+  // tausta odottavat; irrotettaessa tausta käynnistyy uudesta kohdasta (syncBacking).
+  const seekEl = $('sSeek');
+  function seekTo(t) {
+    if (!S.song) return;
+    if (S.editing) startEditing(false);
+    const b = loopEnd();
+    // Tempotilassa soitettaessa yksi isku aikaa valmistautua; Odota-tila pysähtyy askeleeseen joka tapauksessa.
+    const lead = S.mode === 'tempo' && S.playing ? spbAt(S.song.tmap, t, beatSec()) : S.mode === 'wait' ? 0.3 : 0;
+    play.seek(S, t, b, lead);
+    S.seekT = t;
+    S.ptr = lowerBound(S.time);
+    S.lastBar = barOf(t);
+    S.count = -1;
+    S.held = false;
+    S.holding = new Map();
+    S.sounding.clear();
+    audio.allOff();
+    bkv.stopAll(); // syncBacking käynnistää taustan uudesta kohdasta
+    $('sSummary').classList.remove('show');
+    updateInfo();
+  }
+  const seekFrac = (x) => S.song && seekTo(play.seekTarget(S.song.bars, x, loopStart(), loopEnd()));
+  const fracAt = (e) => { const r = seekEl.getBoundingClientRect(); return (e.clientX - r.left) / Math.max(1, r.width); };
+  let scrubId = null;
+  seekEl.addEventListener('pointerdown', (e) => {
+    if (!S.song || e.button > 0) return;
+    e.preventDefault();
+    scrubId = e.pointerId;
+    try { seekEl.setPointerCapture(e.pointerId); } catch { /* vanha selain */ }
+    S.scrubbing = true;
+    seekEl.classList.add('scrubbing');
+    seekFrac(fracAt(e));
+  });
+  seekEl.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== scrubId) return;
+    const t = play.seekTarget(S.song.bars, fracAt(e), loopStart(), loopEnd());
+    if (t !== S.seekT) seekTo(t); // uusi tahti vasta kun sormi siirtyy sen kohdalle
+  });
+  const endScrub = (e) => {
+    if (e.pointerId !== scrubId) return;
+    scrubId = null;
+    S.scrubbing = false;
+    S.last = 0;
+    seekEl.classList.remove('scrubbing');
+    bkv.unlock();
+    syncBacking();
+  };
+  seekEl.addEventListener('pointerup', endScrub);
+  seekEl.addEventListener('pointercancel', endScrub);
+  seekEl.addEventListener('keydown', (e) => {
+    if (!S.song || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const bars = S.song.bars, a = loopStart(), b = loopEnd();
+    const ref = S.seekT !== undefined && S.time < S.seekT ? S.seekT : Math.max(S.time, a);
+    const i = barOf(ref) + (e.key === 'ArrowRight' ? 1 : -1);
+    const t = bars[Math.max(0, Math.min(bars.length - 1, i))];
+    if (t >= a - 1e-6 && t < b - 1e-6) seekTo(t);
+  });
   $('sBack').addEventListener('click', () => { close(); showLibrary(); });
 
   function applyView() {
