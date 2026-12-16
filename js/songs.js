@@ -7,6 +7,7 @@ import * as db from './db.js';
 import { CLASSICS, classicSub, classicMidi } from './classics.js';
 import { techniqueSong } from './technique.js';
 import { accompSong } from './accomp.js';
+import { readMeta, applyMetaHands, metaTitle, keys as backingKeys } from './backing.js';
 
 // Sormitukset (FR, FL) ovat numeroita nuottien järjestyksessä (1 = peukalo … 5 = pikkusormi).
 // Merkintä: "C4" = yksi isku, "C4/2" = kaksi iskua, "C4+E4/2" = sointu, "r/1" = tauko. "|" on vain luettavuutta varten.
@@ -184,6 +185,11 @@ export async function parseFile(buf, title) {
   const xml = await readMusicXml(buf);
   const song = xml !== null ? musicXmlToSong(xml, title) : midiToSong(parseMidi(buf), title);
   song.kind = xml !== null ? 'xml' : 'midi';
+  if (xml === null) {
+    // PIANOKOULU:1-metatieto: ohjausraidat käsiin (tallennettu käsivalinta ohittaa), nimi ja tausta
+    const meta = readMeta(buf);
+    if (meta) { song.meta = meta; applyMetaHands(song, meta); }
+  }
   return song;
 }
 
@@ -192,7 +198,7 @@ export async function importFile(file) {
   const buf = await file.arrayBuffer();
   const fileTitle = file.name.replace(/\.(mid|midi|kar|musicxml|mxl|xml)$/i, '');
   const song = await parseFile(buf, fileTitle);
-  const title = song.title || fileTitle;
+  const title = metaTitle(song.meta) || song.title || fileTitle;
   if (!song.notes.length) throw new Error('Tiedostossa ei ole soitettavia nuotteja.');
   const id = 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   try { await db.put(id, buf); }
@@ -222,6 +228,8 @@ export function saveHands(id, parts) {
 export async function deleteSong(id) {
   store.save('songs', store.load('songs', []).filter((x) => x.id !== id));
   try { await db.del(id); } catch (e) { /* ei haittaa */ }
+  const k = backingKeys(id);
+  for (const key of [k.settings, k.mp3, k.band]) { try { await db.del(key); } catch (e) { /* ei haittaa */ } }
 }
 
 /** Varmuuskopiota varten: omat MIDI- ja MusicXML-tiedostot base64:nä. */

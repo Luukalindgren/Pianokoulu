@@ -34,6 +34,29 @@ Selaimessa toimiva harjoitussivu pianonsoiton opetteluun: nuotinlukua ja kappale
 
 **Edistyminen**: harjoitusminuutit 14 päivältä, päiväputki, tasojen ennätykset ja viimeksi soitetut kappaleet. Varmuuskopio JSON-tiedostona (iOS:llä jakovalikon kautta esim. Tiedostot-sovellukseen) ja muistutus, jos edellisestä on yli kaksi viikkoa. Sivu pyytää selaimelta pysyvän tallennuksen.
 
+## Taustasoitto kappaleisiin
+
+Kappaleen harjoitusnäkymän **Tausta**-valinnalla pianostemmaa voi harjoitella ja kuulla samalla muun kappaleen:
+
+- **MP3**: alkuperäinen äänite (myös laulu). Hidastettaessa sävelkorkeus säilyy.
+- **Bändi**: erillinen moniraitainen MIDI (ilman laulua). Soittimet General MIDI -soundfontista, rummut kanavalla 10, raitakohtaiset mykistykset. Bändin pianoraita on oletuksena mykistetty, ettei harjoiteltava osa soi kahdesti.
+- **YouTube**: näkyvä video, jos kappaleella on videotunniste (metatiedosta tai liitetystä osoitteesta). YouTube tukee vain tiettyjä nopeuksia (25 %:n välein).
+- **Ei**: ei taustaa (kuten ennen).
+
+Tiedostot liitetään kohdasta *Tausta ja tahdistus*, ja ne sekä valinnat tallentuvat kappalekohtaisesti selaimen IndexedDB:hen (eivät varmuuskopioon). Oletuksena valitaan MP3, sen puuttuessa bändi-MIDI. Koskettimistolla, nuoteissa ja pisteissä ovat vain pianon ohjausnuotit valitulle kädelle; ohjausäänellä on oma voimakkuus ja mykistys.
+
+Ohjaus seuraa soivan taustan kelloa. Siirto on lähdekohtainen: `lähteen aika = MIDI-aika + siirto / 1000`. Aloitus, tauko, haku, Alusta, A–B-silmukka, puskurointi, tempo ja loppu tahdistetaan. Odota-tilassa tausta pysähtyy jokaiseen soittamattomaan askeleeseen ja jatkuu, kun soitat sen.
+
+### Metatieto MIDI-tiedostossa
+
+Pianon MIDIn johtoraidalla (raita 0) hetkellä 0 voi olla tekstitapahtuma `FF 01`, joka alkaa `PIANOKOULU:1:` ja jatkuu JSONilla:
+
+```
+PIANOKOULU:1:{"artist":"…","title":"…","youtubeId":"dQw4w9WgXcQ","offsetMs":1250,"durationMs":215000,"rightTrack":1,"leftTrack":2,"sync":{…}}
+```
+
+Kaikki kentät ovat valinnaisia. Raitanumerot ovat nollasta johtoraita mukaan lukien. `rightTrack`/`leftTrack` asettavat raidat oikealle ja vasemmalle kädelle ja jättävät muut raidat pois. `offsetMs` on MP3:n ja YouTuben oletussiirto (bändi-MIDI oletuksena 0); `sync`-olio voi antaa lähdekohtaiset siirrot, esim. `{"mp3":1250,"youtube":3100,"band":0}`. `durationMs`:ää verrataan MP3:n kestoon. MP3:a ei koskaan oleteta olevan MIDIn sisällä: tiedostot liitetään käsin.
+
 ## Käyttö MIDIWeb Browserissa
 
 1. Kytke piano iPadiin (USB-kaapeli ja sovitin tai Bluetooth MIDI).
@@ -98,6 +121,11 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/backup.js` | Varmuuskopion muoto, versiot ja muistutus |
 | `js/songs.js` | Valmiit kappaleet ja kirjasto |
 | `js/midifile.js` | MIDI-tiedostojen lukija |
+| `js/backing.js` | Taustasoiton säännöt: PIANOKOULU:1-metatieto, bändi-MIDIn jäsennys, lähteen valinta, aikamuunnokset |
+| `js/backingview.js` | Tausta-valitsin ja asetukset, tiedostojen liittäminen |
+| `js/bandplayer.js` | Bändi-MIDIn soitto (GM-soundfont, syntetisoidut rummut) |
+| `js/mediaplayers.js` | MP3- ja YouTube-soitin |
+| `js/gm.js` | General MIDI -soitinnimet ja -perheet |
 | `js/musicxml.js` | MusicXML-lukija (.musicxml, .xml, .mxl) |
 | `js/input.js` | Web MIDI, tietokoneen näppäimet |
 | `js/keyboard.js` | Ruudun koskettimisto |
@@ -111,6 +139,8 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 Nuottiavainten muodot ovat Bravura-fontista (Steinberg, SIL Open Font License 1.1).
 
 Pianoääni on Salamander Grand Piano -näytteistä (Alexander Holm, CC BY 3.0), katso `audio/piano/LUEMINUT.md`.
+
+Bändi-MIDIn soittimet ovat FluidR3 GM -soundfontista (Frank Wen, CC BY 3.0), [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts)-kokoelman MP3-muodossa. Ne ladataan vasta tarvittaessa (vain kappaleessa käytetyt soittimet ja sävelet) ja tallennetaan selaimen välimuistiin.
 
 ## Lisenssi
 

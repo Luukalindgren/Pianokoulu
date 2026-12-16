@@ -7,6 +7,8 @@ import { nearestSample, loadOrder, velocityShape } from './samples.js';
 
 let ctx = null;
 let master = null;
+let guide = null; // kappaleen ohjausnuotit (oma voimakkuus taustasoiton rinnalla)
+let guideVol = 1;
 const held = new Map(); // midi -> voice
 
 function ensure() {
@@ -19,6 +21,9 @@ function ensure() {
     const comp = ctx.createDynamicsCompressor();
     master.connect(comp);
     comp.connect(ctx.destination);
+    guide = ctx.createGain();
+    guide.gain.value = guideVol;
+    guide.connect(master);
   }
   if (ctx.state === 'suspended') ctx.resume();
   loadSamples();
@@ -79,7 +84,7 @@ function loadSamples() {
 /** Montako näytettä on valmiina (testejä ja kehitystä varten). */
 export function samplesReady() { return buffers.size; }
 
-function sampleVoice(m, vel, t) {
+function sampleVoice(m, vel, t, out) {
   const s = nearestSample(m);
   const buf = buffers.get(s.midi);
   if (!buf) return null;
@@ -95,7 +100,7 @@ function sampleVoice(m, vel, t) {
   g.gain.setValueAtTime(gain, t);
   src.connect(lp);
   lp.connect(g);
-  g.connect(master);
+  g.connect(out);
   src.start(t);
   return { g, src, c, sample: true };
 }
@@ -105,14 +110,15 @@ function sampleVoice(m, vel, t) {
   document.addEventListener(ev, () => { ensure(); }, { once: false, passive: true })
 );
 
-function voice(m, vel, when) {
+function voice(m, vel, when, bus) {
   const c = ensure();
   if (!c) return null;
   const t = when ?? c.currentTime;
-  return sampleVoice(m, vel, t) || synthVoice(c, m, vel, t);
+  const out = bus === 'guide' ? guide : master;
+  return sampleVoice(m, vel, t, out) || synthVoice(c, m, vel, t, out);
 }
 
-function synthVoice(c, m, vel, t) {
+function synthVoice(c, m, vel, t, out) {
   const f = freq(m);
   const g = c.createGain();
   const lp = c.createBiquadFilter();
@@ -130,7 +136,7 @@ function synthVoice(c, m, vel, t) {
   o2.connect(g2);
   g2.connect(lp);
   lp.connect(g);
-  g.connect(master);
+  g.connect(out);
   const peak = 0.12 + 0.3 * (vel / 127);
   const decay = Math.max(0.8, 3.2 - (m - 48) * 0.03);
   g.gain.setValueAtTime(0.0001, t);
@@ -171,9 +177,9 @@ export function noteOff(m) {
   if (v) { release(v); held.delete(m); }
 }
 
-/** Soita nuotti tietyn keston ajan (sekunteina). */
-export function play(m, dur, vel = 80) {
-  const v = voice(m, vel);
+/** Soita nuotti tietyn keston ajan (sekunteina). bus = 'guide': kappaleen ohjausääni (oma voimakkuus). */
+export function play(m, dur, vel = 80, bus) {
+  const v = voice(m, vel, undefined, bus);
   if (!v) return;
   release(v, v.c.currentTime + Math.max(0.08, dur));
 }
@@ -216,3 +222,13 @@ export function clock() {
 export function allOff() {
   for (const m of [...held.keys()]) noteOff(m);
 }
+
+/** Kappaleen ohjausäänen voimakkuus 0–1 (0 = mykistetty). */
+export function setGuideVolume(v) {
+  guideVol = Math.max(0, Math.min(1, v));
+  if (guide) guide.gain.setTargetAtTime(guideVol, ctx.currentTime, 0.02);
+}
+
+/** AudioContext ja pääväylä taustasoitolle (null, jos Web Audiota ei ole). */
+export function context() { return ensure(); }
+export function output() { ensure(); return master; }
