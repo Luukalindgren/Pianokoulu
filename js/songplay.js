@@ -55,6 +55,20 @@ export function lowerBound(notes, t) {
   return lo;
 }
 
+/**
+ * Kappaleen aloituskohta (s). Jos ensimmäinen nuotti alkaa vasta yli LONG_SILENCE sekunnin
+ * päästä (esim. tuotu MIDI, jossa piano tulee mukaan kesken kappaleen), aloitetaan sen
+ * nuotin tahdin alusta, ettei alussa tarvitse odottaa hiljaisuutta. Muuten 0.
+ */
+export const LONG_SILENCE = 4;
+export function songStart(notes, bars = []) {
+  const first = notes.length ? notes[0].t : 0;
+  if (first <= LONG_SILENCE) return 0;
+  let a = 0;
+  for (const b of bars) { if (b <= first + 0.001) a = b; else break; }
+  return a;
+}
+
 /** Tempo-tilan osumaikkuna (s) molempiin suuntiin. */
 export const hitWindow = (tempo) => Math.max(0.12, 0.22 * tempo);
 

@@ -104,7 +104,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   }
 
   function barCount() { return Math.max(1, S.song.bars.filter((b) => b < S.song.duration - 0.01).length); }
-  function loopStart() { return S.loop ? S.song.bars[S.loopA - 1] ?? 0 : 0; }
+  function loopStart() { return S.loop ? S.song.bars[S.loopA - 1] ?? 0 : play.songStart(S.notes, S.song.bars); }
   function loopEnd() {
     if (!S.loop) return S.song.duration;
     return S.song.bars[S.loopB] ?? S.song.duration;

@@ -87,3 +87,12 @@ test('nollaus palauttaa vain välin nuotit', () => {
   assert.equal(P.stepIdx, 1);
   assert.equal(P.judge, 2);
 });
+
+test('pitkä hiljaisuus alussa ohitetaan ensimmäisen nuotin tahtiin', () => {
+  const bars = [0, 2, 4, 6, 8, 10];
+  assert.equal(play.songStart([{ t: 1.5 }], bars), 0); // lyhyt tauko: alusta
+  assert.equal(play.songStart([{ t: 7.2 }, { t: 8 }], bars), 6); // tahdin alusta
+  assert.equal(play.songStart([{ t: 6 }], bars), 6); // nuotti tahdin alussa
+  assert.equal(play.songStart([], bars), 0);
+  assert.equal(play.songStart([{ t: 36.4 }]), 0); // ilman tahtiviivoja alusta
+});
