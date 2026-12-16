@@ -40,6 +40,18 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('dialog', (d) => d.accept());
+  // GM-soundfontit (bändi-MIDI) tarjoillaan paikallisesti: oikea MP3 jokaiselle nuotille, ei verkkoa
+  const mp3b64 = (await readFile(join(root, 'tests/fixtures/tausta.mp3'))).toString('base64');
+  const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const fakeFont = 'MIDI.Soundfont.x = {\n' + Array.from({ length: 88 }, (_, i) => `"${NAMES[(i + 21) % 12]}${Math.floor((i + 21) / 12) - 1}": "data:audio/mp3;base64,${mp3b64}",`).join('\n') + '\n};';
+  const fontRequests = [];
+  await page.setRequestInterception(true);
+  page.on('request', (r) => {
+    if (r.url().includes('midi-js-soundfonts')) {
+      fontRequests.push(r.url());
+      r.respond({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fakeFont });
+    } else r.continue();
+  });
   const samples = [];
   page.on('response', (r) => { if (r.url().includes('/audio/piano/')) samples.push(r.status()); });
   await page.setViewport({ width: 1200, height: 860 });
@@ -612,6 +624,139 @@ try {
     await sleep(100);
     assert.equal(await page.$$eval('#pRead circle', (e) => e.length), 2);
     assert.match(await page.$eval('#pReadInfo', (e) => e.textContent), /Viimeisin 365 .*\+55/);
+  });
+
+  await step('kappaleet: taustasoitto (MP3, bändi-MIDI, metatieto, tahdistus)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pk-'));
+    const META = { artist: 'Testibändi', title: 'Taustalaulu', youtubeId: 'dQw4w9WgXcQ', offsetMs: 1000, rightTrack: 1, leftTrack: 2 };
+    const metaText = 'PIANOKOULU:1:' + JSON.stringify(META);
+    const len = metaText.length;
+    const textEv = [0, 0xff, 0x01, ...(len > 127 ? [0x80 | (len >> 7), len & 0x7f] : [len]), ...[...metaText].map((c) => c.charCodeAt(0))];
+    const rh = [], lh = [];
+    for (let b = 0; b < 14; b++) { rh.push(on(b * 480, 0, 60 + (b % 3) * 2), off(b * 480 + 400, 0, 60 + (b % 3) * 2)); }
+    for (let b = 0; b < 14; b += 2) { lh.push(on(b * 480, 1, 48), off(b * 480 + 900, 1, 48)); }
+    const guide = midiFile(1, 480, [track([textEv, tempo(0, 120)]), track(rh), track(lh), track([on(0, 2, 79), off(900, 2, 79)])]);
+    const drums = [], bass = [];
+    for (let b = 0; b < 16; b++) { drums.push(on(b * 480, 9, b % 2 ? 38 : 36), off(b * 480 + 100, 9, b % 2 ? 38 : 36)); bass.push(on(b * 480, 1, 40), off(b * 480 + 400, 1, 40)); }
+    const band = midiFile(1, 480, [track([tempo(0, 120)]), track(drums), track([[0, 0xc1, 33], ...bass]), track([[0, 0xc2, 0], on(0, 2, 60), off(480, 2, 60)])]);
+    await writeFile(join(dir, 'ohjaus.mid'), new Uint8Array(guide));
+    await writeFile(join(dir, 'bandi.mid'), new Uint8Array(band));
+    await tap('nav.tabs button[data-view=songs]');
+    if (await page.$eval('#sPractice', (e) => e.style.display !== 'none')) await page.click('#sBack');
+    await (await page.$('#sFile')).uploadFile(join(dir, 'ohjaus.mid'));
+    await sleep(500);
+    assert.equal(await page.$eval('#sTitle', (e) => e.textContent), 'Testibändi – Taustalaulu');
+    // metatiedon YouTube-tunniste tuo YouTube-valinnan näkyviin, mutta oletus on "Ei" ilman tiedostoja
+    assert.equal(await page.$eval('#sBacking button[data-v=youtube]', (e) => e.hidden), false);
+    assert.equal(await page.$eval('#sBacking button.active', (e) => e.dataset.v), 'none');
+    await (await page.$('#sBkBandFile')).uploadFile(join(dir, 'bandi.mid'));
+    await sleep(400);
+    assert.equal(await page.$eval('#sBacking button.active', (e) => e.dataset.v), 'band');
+    // bändin pianoraita on oletuksena mykistetty (ei tuplaa harjoiteltavaa osaa)
+    const tracks = await page.$$eval('#sBkTracks label', (ls) => ls.map((l) => [l.textContent.trim(), l.querySelector('input').checked]));
+    assert.equal(tracks.length, 3);
+    assert.ok(tracks[0][0].includes('Rummut') && tracks[0][1]);
+    assert.ok(tracks[1][0].includes('Basso') && tracks[1][1]);
+    assert.equal(tracks[2][1], false);
+    await (await page.$('#sBkMp3File')).uploadFile(join(root, 'tests/fixtures/tausta.mp3'));
+    await sleep(500);
+    assert.equal(await page.$eval('#sBacking button.active', (e) => e.dataset.v), 'mp3');
+
+    // Tempo-tila, oikea käsi: vain ohjausraidan 1 nuotit ovat aktiivisia; rummut, basso ja kitara eivät ole nuotteina
+    await tap('#sMode button[data-v=tempo]');
+    await tap('#sHand button[data-v=R]');
+    if (await page.$eval('#sCountIn', (e) => e.checked)) await page.click('#sCountIn');
+    const notes = await page.evaluate(() => {
+      const S = window.pianokoulu.practice._state;
+      return { active: [...new Set(S.notes.filter((n) => n.active).map((n) => n.hand + n.m))].sort(), all: [...new Set(S.notes.map((n) => n.m))].sort() };
+    });
+    assert.deepEqual(notes.active, ['R60', 'R62', 'R64']);
+    assert.deepEqual(notes.all, [48, 60, 62, 64]);
+    const drift = () => page.evaluate(() => {
+      const P = window.pianokoulu.practice, S = P._state, B = P._backing;
+      const p = B.player();
+      return { st: p.state(), src: p.time(), midi: S.time, off: B.offsetMs(), d: S.time - (p.time() - B.offsetMs() / 1000), rate: p.el ? p.el.playbackRate : null, pitch: p.el ? p.el.preservesPitch : null, paused: p.el ? p.el.paused : null };
+    });
+    await page.click('#sPlay');
+    await sleep(1500);
+    let d = await drift();
+    assert.equal(d.st, 'running', 'MP3 soi');
+    assert.equal(d.off, 1000, 'siirto metatiedosta');
+    assert.ok(Math.abs(d.d) < 0.12, 'MP3 ja ohjaus tahdissa: ' + JSON.stringify(d));
+    // nopeus 50 %: sävelkorkeus säilyy ja tahdistus pysyy
+    await page.$eval('#sTempo', (e) => { e.value = 50; e.dispatchEvent(new Event('input')); });
+    await sleep(1200);
+    d = await drift();
+    assert.equal(d.rate, 0.5);
+    assert.equal(d.pitch, true);
+    assert.ok(Math.abs(d.d) < 0.12, 'tahdissa hidastettuna: ' + JSON.stringify(d));
+    // A–B-silmukka tahti 2 (2–4 s): haku silmukan alkuun, lähde seuraa
+    await page.$eval('#sFrom', (e) => { e.value = 2; });
+    await page.$eval('#sTo', (e) => { e.value = 2; });
+    await page.click('#sLoop');
+    await page.$eval('#sTempo', (e) => { e.value = 100; e.dispatchEvent(new Event('input')); });
+    await page.click('#sPlay');
+    await sleep(1500);
+    d = await drift();
+    assert.equal(d.st, 'running');
+    assert.ok(d.midi >= 1 && d.midi < 4.4, 'silmukassa: ' + d.midi);
+    assert.ok(Math.abs(d.d) < 0.12, 'tahdissa silmukassa: ' + JSON.stringify(d));
+    // silmukan kierros: ohjaus palaa alkuun ja lähde seuraa
+    let wrapped = false, prev = d.midi;
+    for (let i = 0; i < 30 && !wrapped; i++) { await sleep(100); const x = await drift(); if (x.midi < prev - 1) wrapped = true; prev = x.midi; }
+    assert.ok(wrapped, 'silmukka kiersi');
+    await sleep(800);
+    d = await drift();
+    assert.equal(d.st, 'running');
+    assert.ok(Math.abs(d.d) < 0.12, 'tahdissa kierroksen jälkeen: ' + JSON.stringify(d));
+    await page.click('#sPlay'); // tauko
+    await sleep(200);
+    d = await drift();
+    assert.equal(d.paused, true, 'tauko pysäyttää MP3:n');
+    assert.equal(d.st, 'idle');
+
+    // Bändi-MIDI: tahdistus AudioContextin kelloon, rummut ja basso vain taustassa
+    await tap('#sBacking button[data-v=band]');
+    await page.click('#sLoop');
+    await page.click('#sPlay');
+    await sleep(1200);
+    d = await drift();
+    assert.equal(d.st, 'running', 'bändi soi');
+    assert.equal(d.off, 0);
+    assert.ok(Math.abs(d.d) < 0.12, 'bändi tahdissa: ' + JSON.stringify(d));
+    const bandInfo = await page.evaluate(() => {
+      const B = window.pianokoulu.practice._backing._state;
+      return { drums: B.band.events.filter((e) => e.drum).length, bass: B.band.events.filter((e) => e.prog === 33).length };
+    });
+    assert.ok(bandInfo.drums > 0 && bandInfo.bass > 0);
+    // bassoraidan soitin (GM 33) ladattiin soundfontista; mykistetyn pianon soitinta ei tarvita, rummut syntetisoidaan
+    assert.ok(fontRequests.some((u) => u.endsWith('/electric_bass_finger-mp3.js')), 'basso: ' + fontRequests);
+    assert.ok(await page.evaluate(() => window.pianokoulu.practice._backing._state.players.band.samples) > 0, 'näytteitä ei dekoodattu');
+    // poistuminen hiljentää kaiken
+    await page.click('#sBack');
+    await sleep(200);
+    const after = await page.evaluate(() => {
+      const B = window.pianokoulu.practice._backing._state;
+      return { band: B.players.band.state(), mp3: B.players.mp3.el.paused };
+    });
+    assert.deepEqual(after, { band: 'idle', mp3: true });
+
+    // Valinnat muistetaan: avataan kappale uudelleen
+    await page.click('.songmain');
+    await sleep(600);
+    assert.equal(await page.$eval('#sBacking button.active', (e) => e.dataset.v), 'band');
+    // Odota-tila: tausta pysähtyy soittamattomaan askeleeseen ja jatkuu, kun nuotti soitetaan
+    await tap('#sMode button[data-v=wait]');
+    await page.click('#sPlay');
+    await sleep(1200);
+    let w = await page.evaluate(() => { const P = window.pianokoulu.practice; return { held: P._state.held, st: P._backing.player().state(), t: P._state.time }; });
+    assert.equal(w.held, true, 'odottaa ensimmäistä nuottia');
+    assert.equal(w.st, 'idle', 'tausta tauolla odottaessa');
+    await page.keyboard.press('a'); // C4 = ensimmäinen nuotti
+    await sleep(150);
+    w = await page.evaluate(() => { const P = window.pianokoulu.practice; return { st: P._backing.player().state(), stats: P._state.stats }; });
+    assert.equal(w.stats.hit, 1);
+    await page.click('#sBack');
   });
 
   await step('varmuuskopio: muistutus, tallennus ja palautus', async () => {

@@ -11,6 +11,20 @@ Tiedot ovat kahdessa paikassa:
 2. **IndexedDB**: tietokanta `pianokoulu`, versio 1, säiliö `files`. Avain on
    oman kappaleen tunniste (`m-…`), arvo tuodun tiedoston sisältö
    `ArrayBuffer`ina (MIDI- tai MusicXML/MXL-tiedosto sellaisenaan, `js/db.js`).
+   Samassa säiliössä ovat kappaleiden taustat (`js/backingview.js`, avaimet
+   `js/backing.js`: `keys`), mille tahansa kappaletunnisteelle `<id>`:
+   - `bk:<id>`: asetukset `{ source, offsets, backingVol, guideVol, guideMute,
+     mutes, youtubeId, mp3Name, bandName }`. `source` = `mp3` / `band` /
+     `youtube` / `none` tai `null` (valitaan automaattisesti: MP3, sitten bändi).
+     `offsets` = `{ mp3?, band?, youtube? }` millisekunteina, lähteen aika =
+     MIDI-aika + siirto / 1000; puuttuva siirto otetaan MIDIn metatiedosta.
+     Voimakkuudet 0–1. `mutes` = `{ [bändi-MIDIn raita]: true }` (`null` =
+     oletus, pianoraidat mykistetty).
+   - `bk:<id>:mp3`: MP3-tiedosto `ArrayBuffer`ina.
+   - `bk:<id>:band`: bändi-MIDI `ArrayBuffer`ina.
+
+   Taustat eivät ole varmuuskopiossa (MP3:t ovat isoja). Kappaleen poisto
+   poistaa myös sen taustat.
 
 Päivämäärät ovat paikallista aikaa muodossa `YYYY-MM-DD` (`storage.today()`),
 ellei toisin mainita.

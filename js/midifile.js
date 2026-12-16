@@ -104,7 +104,7 @@ export function midiToSong(midi, title) {
     for (const n of tr.notes) {
       if (n.ch === 9) continue;
       const k = ti + ':' + n.ch;
-      if (!partsMap.has(k)) partsMap.set(k, { name: tr.name || `Raita ${ti + 1}`, ch: n.ch, notes: [] });
+      if (!partsMap.has(k)) partsMap.set(k, { name: tr.name || `Raita ${ti + 1}`, ch: n.ch, track: ti, notes: [] });
       partsMap.get(k).notes.push(n);
     }
   });
@@ -148,7 +148,7 @@ export function midiToSong(midi, title) {
   return finishSong({
     title,
     notes,
-    parts: parts.map((p) => ({ name: p.name, avg: p.avg, count: p.count })),
+    parts: parts.map((p) => ({ name: p.name, avg: p.avg, count: p.count, track: p.track })),
     bars,
     barsB,
     tmap: map.map((e) => ({ b: e.tick / ppq, t: e.sec, spb: e.us / 1e6 })),

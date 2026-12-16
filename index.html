@@ -199,6 +199,7 @@
           <small class="muted">1 = peukalo … 5 = pikkusormi. Voit myös painaa numeroita näppäimistöltä tai soittaa nuotin pianolla valitaksesi sen.</small>
         </div>
         <div id="sStaffCard"><canvas id="sStaff"></canvas></div>
+        <div id="sYtBox" class="ytbox" hidden><div id="sYt"></div></div>
       </div>
 
       <div class="card panel options">
@@ -234,6 +235,15 @@
           <input type="range" id="sTempo" min="25" max="150" step="5" value="100">
         </div>
         <div class="optgroup">
+          <span class="lab">Tausta <small id="sBkState"></small></span>
+          <div class="seg" id="sBacking">
+            <button data-v="mp3" title="Alkuperäinen äänite (MP3)">MP3</button>
+            <button data-v="band" title="Koko bändi (MIDI)">Bändi</button>
+            <button data-v="youtube" hidden>YouTube</button>
+            <button data-v="none" title="Ei taustaa">Ei</button>
+          </div>
+        </div>
+        <div class="optgroup">
           <span class="lab">Väljyys</span>
           <input type="range" id="sZoom" min="50" max="250" step="10" value="100">
         </div>
@@ -255,6 +265,26 @@
         </div>
         <div class="trouble" id="sTrouble"></div>
         <button id="sEditFingers" class="small">Muokkaa sormituksia</button>
+        <details class="parts backing" id="sBkBox">
+          <summary>Tausta ja tahdistus</summary>
+          <p class="note" id="sBkMeta"></p>
+          <div class="bkrow"><span>Alkuperäinen (MP3)</span> <small class="muted" id="sBkMp3Name"></small>
+            <button class="small" id="sBkMp3Btn">Liitä MP3</button> <button class="linkbtn" id="sBkMp3Del">Poista</button>
+            <input type="file" id="sBkMp3File" accept="audio/*,.mp3,.m4a" hidden></div>
+          <div class="bkrow"><span>Koko bändi (MIDI)</span> <small class="muted" id="sBkBandName"></small>
+            <button class="small" id="sBkBandBtn">Liitä MIDI</button> <button class="linkbtn" id="sBkBandDel">Poista</button>
+            <input type="file" id="sBkBandFile" accept=".mid,.midi,audio/midi,audio/x-midi" hidden></div>
+          <label class="bkrow"><span>YouTube</span> <input type="text" id="sBkYt" placeholder="Videon osoite tai tunniste" autocomplete="off"></label>
+          <div class="bkrow" id="sBkSync"><span>Tahdistus: <b id="sBkSrcName"></b></span>
+            <span class="nudge"><button class="small" data-d="-50">−50</button><button class="small" data-d="-10">−10</button>
+            <input type="number" id="sBkOffset" step="10" inputmode="numeric"> ms
+            <button class="small" data-d="10">+10</button><button class="small" data-d="50">+50</button></span></div>
+          <label class="bkrow"><span>Taustan voimakkuus</span> <input type="range" id="sBkVol" min="0" max="100" step="5"></label>
+          <label class="bkrow"><span>Ohjausääni (piano)</span> <input type="range" id="sBkGuideVol" min="0" max="100" step="5"></label>
+          <label class="check"><input type="checkbox" id="sBkGuideMute"> Mykistä ohjausääni</label>
+          <div class="bktracks" id="sBkTracks"></div>
+          <p class="note">Ohjaus seuraa valitun taustan kelloa. Jos tausta on edellä, pienennä siirtoa; jos jäljessä, kasvata sitä (lähteen aika = MIDI-aika + siirto). Odota-tilassa tausta pysähtyy jokaiseen soittamattomaan nuottiin. MP3 ja bändi-MIDI tallentuvat vain tähän selaimeen, eivät varmuuskopioon. Bändin soittimet: FluidR3 GM (Frank Wen, CC BY 3.0), ladataan ensimmäisellä kerralla.</p>
+        </details>
         <details class="parts">
           <summary>Raidat ja kädet</summary>
           <div id="sParts"></div>

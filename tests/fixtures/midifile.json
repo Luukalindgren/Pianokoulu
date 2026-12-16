@@ -52,13 +52,15 @@
             "name": "Melodia",
             "avg": 62,
             "count": 2,
-            "hand": "R"
+            "hand": "R",
+            "track": 0
           },
           {
             "name": "Basso",
             "avg": 48,
             "count": 1,
-            "hand": "L"
+            "hand": "L",
+            "track": 1
           }
         ],
         "bars": [
@@ -123,7 +125,8 @@
             "name": "Raita 1",
             "avg": 61,
             "count": 2,
-            "hand": "S"
+            "hand": "S",
+            "track": 0
           }
         ],
         "bars": [
@@ -188,7 +191,8 @@
             "name": "Raita 2",
             "avg": 61,
             "count": 2,
-            "hand": "S"
+            "hand": "S",
+            "track": 1
           }
         ],
         "bars": [
@@ -258,13 +262,15 @@
             "name": "Raita 1 (kanava 1)",
             "avg": 72,
             "count": 1,
-            "hand": "R"
+            "hand": "R",
+            "track": 0
           },
           {
             "name": "Raita 1 (kanava 2)",
             "avg": 40,
             "count": 1,
-            "hand": "L"
+            "hand": "L",
+            "track": 0
           }
         ],
         "bars": [
@@ -320,7 +326,8 @@
             "name": "Raita 2",
             "avg": 70,
             "count": 1,
-            "hand": "S"
+            "hand": "S",
+            "track": 1
           }
         ],
         "bars": [
@@ -439,7 +446,8 @@
             "name": "Raita 1",
             "avg": 73.25,
             "count": 8,
-            "hand": "S"
+            "hand": "S",
+            "track": 0
           }
         ],
         "bars": [

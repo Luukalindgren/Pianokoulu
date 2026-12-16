@@ -18,6 +18,8 @@ import { simplify, VERSIONS } from './simplify.js';
 import { spbAt, beatsOf, leadIn, countBeat } from './countin.js';
 import * as timing from './timing.js';
 import * as play from './songplay.js';
+import * as bkr from './backing.js';
+import { createBacking } from './backingview.js';
 
 const $ = (id) => document.getElementById(id);
 const COL = {}; // teeman värit, päivitetään joka ruudulla (js/theme.js)
@@ -74,7 +76,14 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     maxD: 1,
     raf: 0,
     sounding: new Map(),
+    held: false, // Odota-tila pysähtyi soittamattomaan askeleeseen (tausta tauolla)
   };
+
+  // Taustasoitto (MP3, bändi-MIDI, YouTube): ohjaus seuraa valitun lähteen kelloa.
+  const bkv = createBacking({
+    onExternalPause: () => { if (S.playing) { S.playing = false; updatePlayBtn(); } },
+    onSourceChange: () => { const p = bkv.player(); if (p) p.pause(); updateTempoLabel(); },
+  });
 
   // ---------- Kappaleen valmistelu ----------
   function prepare() {
@@ -128,6 +137,8 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     showDyn('', '');
     S.lastBar = S.song ? barOf(loopStart()) : -1;
     S.playing = keepPlaying;
+    S.held = false;
+    bkv.stopAll(); // seuraava ruutu käynnistää taustan uudesta kohdasta
     audio.allOff();
     $('sSummary').classList.remove('show');
     updatePlayBtn();
@@ -141,6 +152,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     S.last = now;
     Object.assign(COL, colors());
     if (S.playing) advance(dt);
+    syncBacking();
     updateMarks();
     if (S.view === 'staff') drawStaff(); else drawFall();
     drawCount();
@@ -172,7 +184,17 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   function advance(dt) {
     const prev = S.time;
     const end = loopEnd();
-    S.time = play.clampTime(S, S.time + dt * S.tempo, end);
+    // Kello: soiva tausta määrää ajan (midiTime = sourceTime - siirto); muuten oma kello.
+    // Taustan käynnistyessä tai puskuroidessa aika odottaa.
+    let nt = S.time + dt * S.tempo;
+    const src = bkv.player();
+    if (src) {
+      const st = src.state();
+      if (st === 'running') nt = Math.max(S.time, bkr.toMidi(src.time(), bkv.offsetMs()));
+      else if (st === 'starting' || st === 'buffering') nt = S.time;
+    }
+    S.time = play.clampTime(S, nt, end);
+    S.held = nt > S.time + 1e-6;
 
     // Esisyke: korostettu ykkönen ja iso numero ruudulla
     const counting = useCountIn() && S.time < loopStart();
@@ -204,7 +226,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     while (S.ptr < S.notes.length && S.notes[S.ptr].t <= S.time) {
       const n = S.notes[S.ptr++];
       if (n.t < end && (S.mode === 'listen' || (!n.active && S.accomp))) {
-        audio.play(n.m, n.d / S.tempo, n.v);
+        audio.play(n.m, n.d / S.tempo, n.v, 'guide');
         if (S.mode === 'listen') S.sounding.set(n, n.t + n.d);
       }
     }
@@ -227,6 +249,22 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
       else finish(false);
     }
     updateInfo();
+  }
+
+  /** Käynnistä, pysäytä tai siirrä taustaa harjoituksen tilan mukaan (joka ruudulla). */
+  function syncBacking() {
+    const src = bkv.player();
+    if (!src) return;
+    const st = src.state();
+    if (st === 'blocked') {
+      src.pause();
+      if (S.playing) { S.playing = false; updatePlayBtn(); flashMsg(`Selain esti taustaäänen. Paina ${S.mode === 'wait' ? 'Aloita' : 'Soita'} uudelleen.`); }
+      return;
+    }
+    const srcT = bkr.toSource(S.time, bkv.offsetMs());
+    const run = bkr.shouldRun({ playing: S.playing && S.active && !S.editing, held: S.held, srcT, duration: src.duration, midiT: S.time, end: loopEnd() });
+    if (run && st === 'idle') src.play(srcT, S.tempo);
+    else if (!run && st !== 'idle') src.pause();
   }
 
   function updateMarks() {
@@ -782,9 +820,17 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
   const versionSeg = seg('sVersion', '0', (v) => { if (S.base && +v !== S.version) setVersion(+v); });
 
   const tempoEl = $('sTempo');
+  function updateTempoLabel() {
+    let txt = tempoEl.value + ' %' + (S.song ? ` (${Math.round(S.song.bpm * S.tempo)} bpm)` : '');
+    // YouTube tukee vain tiettyjä nopeuksia: kerrotaan todellinen
+    if (bkv.source === 'youtube') { const r = bkr.snapRate(S.tempo); if (Math.abs(r - S.tempo) > 1e-6) txt += ` · YouTube ${Math.round(r * 100)} %`; }
+    $('sTempoVal').textContent = txt;
+  }
   tempoEl.addEventListener('input', () => {
     S.tempo = tempoEl.value / 100;
-    $('sTempoVal').textContent = tempoEl.value + ' %' + (S.song ? ` (${Math.round(S.song.bpm * S.tempo)} bpm)` : '');
+    updateTempoLabel();
+    const src = bkv.player();
+    if (src && src.state() !== 'idle') src.setRate(S.tempo);
   });
   const zoomEl = $('sZoom');
   zoomEl.value = S.zoom * 100;
@@ -830,6 +876,13 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     S.last = 0;
     if (!S.playing) audio.allOff();
     updatePlayBtn();
+    // iOS: ääni käynnistetään tämän napautuksen aikana
+    bkv.unlock();
+    syncBacking();
+  });
+  $('sPractice').addEventListener('pointerdown', () => { if (S.active) bkv.unlock(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && S.active && S.playing) { S.playing = false; audio.allOff(); updatePlayBtn(); syncBacking(); }
   });
   $('sRestart').addEventListener('click', () => reset());
   $('sBack').addEventListener('click', () => { close(); showLibrary(); });
@@ -868,6 +921,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
 
   async function open(id) {
     S.base = await songs.loadSong(id);
+    await bkv.open(S.base);
     S.version = store.load('songVersion', {})[id] || 0;
     if (!VERSIONS[S.version]) S.version = 0;
     S.active = true;
@@ -928,6 +982,7 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     if (S.editing) startEditing(false);
     S.active = false;
     S.playing = false;
+    bkv.close(); // kaikki tausta-äänet pois
     audio.allOff();
     cancelAnimationFrame(S.raf);
     keyboard.setMarks(new Set());
@@ -939,8 +994,9 @@ export function createPractice({ keyboard, onPractice, showLibrary }) {
     open,
     close,
     get isOpen() { return S.active; },
-    resume() { if (S.song) { S.active = true; keyboard.setShowNames(S.names); prepare(); reset(); applyView(); cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame); } },
+    resume() { if (S.song) { S.active = true; bkv.refresh(); keyboard.setShowNames(S.names); prepare(); reset(); applyView(); cancelAnimationFrame(S.raf); S.raf = requestAnimationFrame(frame); } },
     pause() { if (S.active) close(); },
     _state: S,
+    _backing: bkv,
   };
 }

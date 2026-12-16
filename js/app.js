@@ -102,6 +102,8 @@ function checkBadges() {
 const keyboard = new Keyboard($('kbdock'), $('kbinner'), $('kb'));
 const drill = createDrill({ keyboard, onPractice });
 const practice = createPractice({ keyboard, onPractice, showLibrary: () => showSongs() });
+// Testejä ja vianetsintää varten (selaimen konsolista)
+window.pianokoulu = { practice };
 const trainers = createTrainers({ keyboard, onPractice, openExercise: (id) => { setView('songs'); openSong(id); } });
 
 let view = 'drill';
