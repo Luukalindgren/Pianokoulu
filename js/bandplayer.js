@@ -5,6 +5,7 @@
 import * as audio from './audio.js';
 import { sfNoteName, soundfontFile, parseSoundfontJs } from './backing.js';
 import { familyOf } from './gm.js';
+import { midiOut } from './midiout.js';
 
 const SF_BASES = [
   'https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/',
@@ -215,7 +216,15 @@ export function createBandPlayer(band, { onStatus } = {}) {
     return lo;
   }
 
+  let volume = 1;
   function startVoice(n, when, dur, offset = 0) {
+    if (midiOut.active) {
+      // Pianon kautta: AudioContextin aika muunnetaan MIDI-aikaleimaksi.
+      const clk = audio.clock();
+      const h = midiOut.band(n, dur, clk ? clk.toPerf(when) : undefined, volume);
+      if (h) active.add({ v: { stop: () => h.stop() }, end: when + dur + 0.7, track: n.track });
+      return;
+    }
     const v = n.drum ? drumVoice(ctx, bus, n.m, n.v, when)
       : sampleVoice(ctx, bus, n.prog, n.m, n.v, when, dur, offset) || synthVoice(ctx, bus, n.prog, n.m, n.v, when, dur);
     active.add({ v, end: when + dur + 0.7, track: n.track });
@@ -299,7 +308,10 @@ export function createBandPlayer(band, { onStatus } = {}) {
       silence();
     },
     setRate(r) { if (running) { const t = this.time(); this.play(t, r); } else rate = r; },
-    setVolume(v) { if (bus) bus.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), ctx.currentTime, 0.02); },
+    setVolume(v) {
+      volume = Math.max(0, Math.min(1, v)); // pianolle: nuottien voimakkuus
+      if (bus) bus.gain.setTargetAtTime(volume, ctx.currentTime, 0.02);
+    },
     setMutes(m) {
       mutes = { ...(m || {}) };
       silence((a) => mutes[a.track]);

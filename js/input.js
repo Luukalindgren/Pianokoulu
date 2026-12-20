@@ -1,6 +1,7 @@
 // Kaikki soittosyötteet yhteen: Web MIDI, ruudun koskettimisto ja tietokoneen näppäimistö.
 // Kuuntelijat saavat { type: 'on' | 'off', note, vel, source: 'midi' | 'screen' | 'keys' }.
 import * as audio from './audio.js';
+import { midiOut, chooseOutput } from './midiout.js';
 
 const listeners = new Set();
 const statusListeners = new Set();
@@ -25,6 +26,8 @@ function setStatus(s) { status = s; for (const fn of statusListeners) fn(s); }
 function onMidiMessage(e) {
   const [st, d1, d2] = e.data;
   const cmd = st & 0xf0;
+  // Pianolle lähettämämme nuotit eivät ole käyttäjän soittoa, jos laite kaiuttaa ne takaisin.
+  if ((cmd === 0x90 || cmd === 0x80) && midiOut.isOwnChannel(st & 0x0f)) return;
   if (cmd === 0x90 && d2 > 0) emit({ type: 'on', note: d1, vel: d2, source: 'midi' });
   else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) emit({ type: 'off', note: d1, vel: 0, source: 'midi' });
 }
@@ -32,6 +35,9 @@ function onMidiMessage(e) {
 function refresh(access) {
   const names = [];
   access.inputs.forEach((inp) => { inp.onmidimessage = onMidiMessage; names.push(inp.name || 'MIDI-laite'); });
+  const outs = [];
+  if (access.outputs) access.outputs.forEach((o) => outs.push(o));
+  midiOut.setPort(chooseOutput(outs, names));
   if (names.length) setStatus({ connected: true, text: 'MIDI: ' + names.join(', ') });
   else setStatus({ connected: false, text: 'MIDI: kytke piano' });
 }

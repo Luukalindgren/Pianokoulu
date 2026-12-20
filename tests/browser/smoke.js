@@ -843,6 +843,54 @@ try {
     assert.match(await page.$eval('#view-songs', (e) => e.textContent), /Oma kappale/);
   });
 
+  await step('MIDI-ulostulo: sovelluksen äänet pianolle, ei kaikua', async () => {
+    const p2 = await browser.newPage();
+    p2.on('pageerror', (e) => errors.push(e.message));
+    // Vale-Web MIDI: yksi sisääntulo ja yksi ulostulo, lähetetyt viestit talteen
+    await p2.evaluateOnNewDocument(() => {
+      window.__sent = [];
+      const input = { name: 'Vale-piano', onmidimessage: null };
+      const output = { name: 'Vale-piano', send: (d, at) => window.__sent.push({ d: [...d], at }) };
+      window.__midiIn = input;
+      const access = { inputs: new Map([['i', input]]), outputs: new Map([['o', output]]), onstatechange: null };
+      navigator.requestMIDIAccess = () => Promise.resolve(access);
+    });
+    await p2.setViewport({ width: 1200, height: 860 });
+    await p2.goto(url, { waitUntil: 'networkidle0' });
+    await p2.evaluate(() => localStorage.clear());
+    await p2.reload({ waitUntil: 'networkidle0' });
+    await sleep(200);
+    assert.match(await p2.$eval('#midiOutText', (e) => e.textContent), /pianosta \(Vale-piano\)/);
+    const notesOn = () => p2.evaluate(() => window.__sent.filter((x) => (x.d[0] & 0xf0) === 0x90 && x.d[2] > 0).map((x) => x.d));
+    await p2.$eval('#midiOutTest', (e) => e.click());
+    await sleep(1100);
+    const ons = await notesOn();
+    assert.deepEqual(ons.filter((d) => d[0] === 0x91).map((d) => d[1]), [60, 64, 67, 72], 'testisoitto pianolle kanavalla 2');
+    assert.ok(ons.some((d) => d[0] === 0x99), 'metronomin naksaus rumpukanavalle');
+    // nuotinluku: käyttäjän soitto kanavalla 1 kelpaa, mutta sitä ei lähetetä takaisin
+    await p2.$eval('nav.tabs button[data-view=drill]', (e) => e.click());
+    await p2.$eval('#dGo', (e) => e.click());
+    const fb = () => p2.$eval('#dFeedback', (e) => e.textContent.trim());
+    const n0 = (await notesOn()).length;
+    const fb0 = await fb();
+    await p2.evaluate(() => window.__midiIn.onmidimessage({ data: [0x91, 60, 90] }));
+    await sleep(100);
+    assert.equal(await fb(), fb0, 'oman kanavan kaiku tulkittiin soitoksi');
+    await p2.evaluate(() => { window.__midiIn.onmidimessage({ data: [0x90, 60, 90] }); window.__midiIn.onmidimessage({ data: [0x80, 60, 0] }); });
+    await sleep(100);
+    assert.notEqual(await fb(), fb0, 'käyttäjän soitto ei antanut palautetta');
+    assert.ok(!(await p2.evaluate(() => window.__sent.some((x) => (x.d[0] & 0x0f) === 0))), 'kanavalle 1 lähetettiin');
+    assert.equal((await notesOn()).length, n0, 'käyttäjän soitto kaikui pianolle');
+    // asetus pois: äänet takaisin puhelimeen, pianolle hiljaisuus
+    await p2.$eval('#midiOutPref', (e) => { e.value = 'off'; e.dispatchEvent(new Event('change')); });
+    assert.match(await p2.$eval('#midiOutText', (e) => e.textContent), /puhelimesta/);
+    const n1 = (await notesOn()).length;
+    await p2.$eval('#midiOutTest', (e) => e.click());
+    await sleep(1100);
+    assert.equal((await notesOn()).length, n1);
+    await p2.close();
+  });
+
   assert.deepEqual(errors, [], 'selaimen virheitä');
 } catch (e) {
   failed = true;

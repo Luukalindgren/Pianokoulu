@@ -1,5 +1,7 @@
 // Sovelluksen runko: välilehdet, MIDI-tila, harjoitusaikaloki ja edistymisnäkymä.
 import { initMidi, onStatus, onOctave, setSound } from './input.js';
+import { midiOut, OUT_MODES } from './midiout.js';
+import { play as playNote, click as playClick } from './audio.js';
 import { keyboardHidden, KB_MODES } from './kbvisible.js';
 import { Keyboard } from './keyboard.js';
 import { createDrill, LEVELS } from './drill.js';
@@ -533,6 +535,27 @@ const soundEl = $('soundToggle');
 soundEl.checked = store.load('sound', true);
 setSound(soundEl.checked);
 soundEl.addEventListener('change', () => { setSound(soundEl.checked); store.save('sound', soundEl.checked); });
+
+// Sovelluksen äänet pianon kautta (MIDI-ulostulo): kuuluvat pianon kuulokkeista.
+const outPrefEl = $('midiOutPref');
+for (const [v, t] of Object.entries(OUT_MODES)) { const o = document.createElement('option'); o.value = v; o.textContent = t; outPrefEl.appendChild(o); }
+outPrefEl.value = OUT_MODES[store.load('midiOutPref', 'auto')] ? store.load('midiOutPref', 'auto') : 'auto';
+midiOut.setPref(outPrefEl.value);
+outPrefEl.addEventListener('change', () => { midiOut.setPref(outPrefEl.value); store.save('midiOutPref', outPrefEl.value); });
+const outClickEl = $('midiOutClick');
+outClickEl.checked = store.load('midiOutClick', true);
+midiOut.setClicks(outClickEl.checked);
+outClickEl.addEventListener('change', () => { midiOut.setClicks(outClickEl.checked); store.save('midiOutClick', outClickEl.checked); });
+function showMidiOut(st) {
+  $('midiOutText').textContent = st.active ? `Äänet soivat pianosta (${st.port}).`
+    : st.port ? `Äänet soivat puhelimesta. MIDI-ulostulo: ${st.port}.` : 'Äänet soivat puhelimesta (ei MIDI-ulostuloa).';
+}
+midiOut.onChange(showMidiOut);
+showMidiOut(midiOut.status());
+$('midiOutTest').addEventListener('click', () => {
+  [60, 64, 67, 72].forEach((m, i) => setTimeout(() => playNote(m, 0.5, 80), i * 180));
+  setTimeout(() => playClick(true), 900);
+});
 
 const themeEl = $('themeSel');
 themeEl.addEventListener('change', () => setStyle(themeEl.value));

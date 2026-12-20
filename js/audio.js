@@ -2,7 +2,9 @@
 // latautuessa tai jos lataus ei onnistu, yksinkertainen pianomainen syntetisaattori.
 // Käytetään ruudun koskettimille, tietokoneen näppäimille ja kappaleiden säestykselle.
 // MIDI-pianolta tulevia nuotteja ei soiteta (piano soi itse).
+// Kun MIDI-ulostulo on käytössä (midiout.js), nuotit lähetetään pianolle ja puhelin on hiljaa.
 import { freq } from './music.js';
+import { midiOut, CH } from './midiout.js';
 import { nearestSample, loadOrder, velocityShape } from './samples.js';
 
 let ctx = null;
@@ -167,18 +169,23 @@ function release(v, when) {
   } catch (e) { /* jo pysäytetty */ }
 }
 
+const viaMidi = new Set(); // pianolle lähetetyt, vielä pohjassa olevat nuotit
+
 export function noteOn(m, vel = 90) {
   noteOff(m);
+  if (midiOut.active) { midiOut.noteOn(CH.app, m, vel); viaMidi.add(m); return; }
   held.set(m, voice(m, vel));
 }
 
 export function noteOff(m) {
+  if (viaMidi.delete(m)) midiOut.noteOff(CH.app, m);
   const v = held.get(m);
   if (v) { release(v); held.delete(m); }
 }
 
 /** Soita nuotti tietyn keston ajan (sekunteina). bus = 'guide': kappaleen ohjausääni (oma voimakkuus). */
 export function play(m, dur, vel = 80, bus) {
+  if (midiOut.active) { midiOut.play(bus === 'guide' ? CH.guide : CH.app, m, Math.max(0.08, dur), vel); return; }
   const v = voice(m, vel, undefined, bus);
   if (!v) return;
   release(v, v.c.currentTime + Math.max(0.08, dur));
@@ -187,6 +194,10 @@ export function play(m, dur, vel = 80, bus) {
 /** Metronomin naksaus. when = AudioContextin aika (oletus heti), freq = korkeus. */
 export function click(accent, when, freq) {
   const c = ensure();
+  if (midiOut.clicks) {
+    const at = c && when !== undefined ? clock().toPerf(when) : undefined;
+    return midiOut.click(accent, at);
+  }
   if (!c) return;
   const t = Math.max(c.currentTime, when ?? c.currentTime);
   const o = c.createOscillator();
@@ -220,12 +231,14 @@ export function clock() {
 }
 
 export function allOff() {
-  for (const m of [...held.keys()]) noteOff(m);
+  for (const m of [...held.keys(), ...viaMidi]) noteOff(m);
+  if (midiOut.active) midiOut.allOff([CH.app, CH.guide, CH.drums]);
 }
 
 /** Kappaleen ohjausäänen voimakkuus 0–1 (0 = mykistetty). */
 export function setGuideVolume(v) {
   guideVol = Math.max(0, Math.min(1, v));
+  midiOut.setVolume(CH.guide, guideVol);
   if (guide) guide.gain.setTargetAtTime(guideVol, ctx.currentTime, 0.02);
 }
 

@@ -63,6 +63,12 @@ Kaikki kentät ovat valinnaisia. Raitanumerot ovat nollasta johtoraita mukaan lu
 2. Avaa MIDIWeb Browser ja kirjoita osoitteeksi sivun GitHub Pages -osoite, esim. `https://<käyttäjä>.github.io/pianokoulu/`.
 3. Yläkulman pallo muuttuu vihreäksi, kun piano löytyy.
 
+### Äänet pianon kautta
+
+Kun pianolla on MIDI-ulostulo, sovelluksen omat äänet (esimerkkisoitot, korvakuulo, säestys, ohjausnuotit, bändi-MIDI ja metronomi) lähetetään pianolle, jolloin ne kuuluvat pianon kaiuttimista tai pianoon kytketyistä kuulokkeista, ja puhelin on hiljaa. MP3- ja YouTube-taustat soivat edelleen puhelimesta. Asetus on kohdassa *Nuotinluku → Asetukset → Sovelluksen äänet*; siellä on myös *Testaa ääni* -nappi ja metronomin valinta.
+
+Kanavat: 1 = oma soittosi (sovellus ei lähetä tälle mitään), 2 = sovelluksen pianoäänet, 3 = ohjausnuotit, 10 = rummut ja metronomi (GM-puupalikat), muut = bändin soittimet. Omia soittamiasi nuotteja ei lähetetä takaisin pianolle, ja jos laite kaiuttaa sovelluksen nuotit takaisin, niitä ei tulkita soitoksi.
+
 ## Julkaisu GitHub Pagesiin
 
 1. Repon asetukset → **Pages** → Source: *Deploy from a branch*, Branch: `main`, kansio `/ (root)`.
@@ -128,6 +134,7 @@ GitHub Actions ajaa kaikki kolme jokaisessa PR:ssä.
 | `js/gm.js` | General MIDI -soitinnimet ja -perheet |
 | `js/musicxml.js` | MusicXML-lukija (.musicxml, .xml, .mxl) |
 | `js/input.js` | Web MIDI, tietokoneen näppäimet |
+| `js/midiout.js` | Sovelluksen äänet pianolle MIDI-ulostulon kautta (kanavat, ajastus, kaiun esto) |
 | `js/keyboard.js` | Ruudun koskettimisto |
 | `js/audio.js` | Pianoääni ruudun koskettimille ja säestykselle (näytteet, varalla syntetisaattori) |
 | `js/samples.js` | Pianonäytteiden valinta ja toistonopeus |
