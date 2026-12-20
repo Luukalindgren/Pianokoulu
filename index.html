@@ -34,6 +34,7 @@
 <div class="focusbar" id="focusBar">
   <button id="focusExit" aria-label="Lopeta harjoitus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Lopeta</span></button>
   <b id="focusTitle"></b>
+  <button id="focusKb" class="kbtoggle" aria-pressed="false" aria-label="Näytä tai piilota näytön koskettimisto" title="Näytön koskettimisto"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M7 6v7M12 6v7M17 6v7"/></svg></button>
   <button id="focusHelp" class="helpbtn" aria-label="Mitä termit tarkoittavat?"><span class="q" aria-hidden="true">?</span><span>Termit</span></button>
 </div>
 
@@ -147,6 +148,8 @@
           <select id="themeSel"><option value="pehmo">Pehmo</option><option value="classic">Klassinen</option></select></label>
         <div class="row">Vaalea vai tumma
           <span class="seg modeseg" id="themeMode" role="group" aria-label="Vaalea vai tumma"><button data-v="light">Vaalea</button><button data-v="dark">Tumma</button><button data-v="auto" title="Järjestelmän mukaan">Auto</button></span></div>
+        <label class="row">Näytön koskettimisto
+          <select id="kbPref"></select></label>
         <label class="row">Ääni ruudun koskettimille
           <span class="switch"><input type="checkbox" id="soundToggle" checked><span></span></span></label>
         <div class="note">Tietokoneella näppäimet A S D F G H J K soittavat valkoiset koskettimet ja W E T Y U mustat. Z ja X vaihtavat oktaavia (nyt <b id="octNow">4</b>).
@@ -179,6 +182,7 @@
         <div class="toolbar">
           <button id="sBack" class="ghost">‹ Kappaleet</button>
           <div class="titlebox"><b id="sTitle"></b><small id="sMeta" class="muted"></small></div>
+          <button id="sKb" class="kbtoggle" aria-pressed="false" aria-label="Näytä tai piilota näytön koskettimisto" title="Näytön koskettimisto"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M7 6v7M12 6v7M17 6v7"/></svg></button>
           <button id="sHelp" class="helpbtn" aria-label="Mitä merkinnät tarkoittavat?"><span class="q" aria-hidden="true">?</span></button>
           <button id="sRestart">Alusta</button>
           <button id="sPlay" class="primary">Aloita</button>

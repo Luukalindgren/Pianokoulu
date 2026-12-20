@@ -788,3 +788,15 @@ body.thopen { overflow: hidden; }
 .bktracks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .backing [hidden] { display: none !important; }
 :root[data-theme="pehmo"] .seek:hover .progress, :root[data-theme="pehmo"] .seek.scrubbing .progress, :root[data-theme="pehmo"] .seek:focus-visible .progress { height: 14px; }
+
+/* ---------- Näytön koskettimiston piilotus ----------
+   body.kb-hidden (js/kbvisible.js): koskettimet nollakorkuisiksi, kun MIDI-piano on kytketty.
+   Leveys säilyy, joten putoavien nuottien kangas pysyy kohdallaan; muuten koko telakka katoaa näkyvistä. */
+body.kb-hidden .kb { height: 0 !important; overflow: hidden; }
+body.kb-hidden .kbwrap { padding: 0 !important; background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+body.kb-hidden .kbinner canvas { border-radius: 14px; }
+.kbtoggle { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 34px; padding: 0; color: var(--muted); }
+.kbtoggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.kbtoggle[aria-pressed="true"] { color: var(--accent); }
+.focusbar .kbtoggle { margin-left: auto; }
+.focusbar .kbtoggle + .helpbtn { margin-left: 0; }
