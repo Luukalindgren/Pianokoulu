@@ -1,5 +1,6 @@
 // Sovelluksen runko: välilehdet, MIDI-tila, harjoitusaikaloki ja edistymisnäkymä.
 import { initMidi, onStatus, onOctave, setSound } from './input.js';
+import { keyboardHidden, KB_MODES } from './kbvisible.js';
 import { Keyboard } from './keyboard.js';
 import { createDrill, LEVELS } from './drill.js';
 import { createPractice } from './practice.js';
@@ -509,6 +510,25 @@ onStatus((s) => {
   $('midiText').textContent = s.text;
 });
 onOctave((o) => { $('octNow').textContent = o; });
+
+// Näytön koskettimisto piiloon, kun oikea MIDI-koskettimisto on kytketty (asetus + pikanappi).
+// Piilotettuna koskettimet painuvat nollakorkuisiksi, joten putoavat nuotit pysyvät kohdallaan.
+const kbState = { pref: store.load('kbPref', 'auto'), connected: false, override: null };
+function applyKb() {
+  const hidden = keyboardHidden(kbState);
+  document.body.classList.toggle('kb-hidden', hidden);
+  for (const id of ['focusKb', 'sKb']) $(id).setAttribute('aria-pressed', String(!hidden));
+}
+const kbPrefEl = $('kbPref');
+for (const [v, t] of Object.entries(KB_MODES)) { const o = document.createElement('option'); o.value = v; o.textContent = t; kbPrefEl.appendChild(o); }
+kbPrefEl.value = KB_MODES[kbState.pref] ? kbState.pref : 'auto';
+kbPrefEl.addEventListener('change', () => { kbState.pref = kbPrefEl.value; kbState.override = null; store.save('kbPref', kbState.pref); applyKb(); });
+for (const id of ['focusKb', 'sKb']) $(id).addEventListener('click', () => { kbState.override = !keyboardHidden(kbState); applyKb(); });
+onStatus((s) => {
+  if (s.connected !== kbState.connected) kbState.override = null;
+  kbState.connected = s.connected;
+  applyKb();
+});
 const soundEl = $('soundToggle');
 soundEl.checked = store.load('sound', true);
 setSound(soundEl.checked);

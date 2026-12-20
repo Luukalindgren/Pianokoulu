@@ -96,6 +96,22 @@ try {
     await page.click('#dGo');
   });
 
+  await step('näytön koskettimiston voi piilottaa pikanapista ja asetuksesta', async () => {
+    const kbH = () => page.$eval('#kb', (e) => e.getBoundingClientRect().height);
+    assert.equal(await page.$eval('body', (b) => b.classList.contains('kb-hidden')), false, 'ilman MIDIä koskettimisto näkyy');
+    assert.ok(await kbH() > 50);
+    await page.click('#focusKb');
+    assert.equal(await kbH(), 0, 'pikanappi ei piilottanut');
+    assert.equal(await page.$eval('#focusKb', (e) => e.getAttribute('aria-pressed')), 'false');
+    await page.click('#focusKb');
+    assert.ok(await kbH() > 50, 'pikanappi ei tuonut takaisin');
+    await page.$eval('#kbPref', (e) => { e.value = 'hide'; e.dispatchEvent(new Event('change')); });
+    assert.equal(await kbH(), 0, 'asetus Aina piilossa ei toiminut');
+    assert.equal(await page.evaluate(() => localStorage.getItem('pianokoulu.kbPref')), '"hide"');
+    await page.$eval('#kbPref', (e) => { e.value = 'auto'; e.dispatchEvent(new Event('change')); });
+    assert.ok(await kbH() > 50);
+  });
+
   await step('nuotinluku: soitto antaa palautteen', async () => {
     await page.keyboard.press('a');
     await sleep(100);
